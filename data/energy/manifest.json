@@ -1,0 +1,36 @@
+{
+  "sources": {
+    "bmw.zip": {
+      "url": "https://www.kaggle.com/api/v1/datasets/download/atechnohazard/battery-and-heating-data-in-real-driving-cycles",
+      "sha256": "fb59fa697344794321319c7e9d73968d563ee78500f2b173d445f78ff3cc40f5",
+      "original": "https://doi.org/10.21227/6jr9-5235",
+      "credit": "M. Steinstraeter, J. Buberger, D. Trifonov, Battery and Heating Data in Real Driving Cycles (2020)",
+      "license": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "nrcan.csv": {
+      "url": "https://open.canada.ca/data/dataset/98f1a129-f628-4ce4-b24d-6f16bf24dd64/resource/026e45b4-eb63-451f-b34f-d9308ea3a3d9/download/my2012-2027-battery-electric-vehicles.csv",
+      "sha256": "f7d0843267250b7c119d115560252b8a8744de8b5ddad6e6e08aee947861f92f",
+      "original": "https://open.canada.ca/data/en/dataset/98f1a129-f628-4ce4-b24d-6f16bf24dd64",
+      "credit": "Contains information licensed under the Open Government Licence – Canada. Natural Resources Canada.",
+      "license": "https://open.canada.ca/en/open-government-licence-canada"
+    }
+  },
+  "audit": {
+    "files": 70,
+    "samples": 1094793,
+    "rejected_windows": 1323,
+    "trips_used": 61,
+    "at_least_80_kmh": 289,
+    "at_least_100_kmh": 141
+  },
+  "derived": {
+    "windows.csv": {
+      "rows": 465,
+      "sha256": "2aa8b3e9607a62ae99952d459ebb70af72b8318c12f01c683bd4dd4adeba1ba6"
+    },
+    "bev.csv": {
+      "rows": 1477,
+      "sha256": "72911e54eb25480ed137fa35a1a9ffcc7a65e1cfd17b9a2c588d1a7c2e821ec4"
+    }
+  }
+}

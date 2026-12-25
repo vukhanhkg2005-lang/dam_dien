@@ -1,3 +1,5 @@
 * text=auto
 .agents/** -text
 data/eval/test.jsonl text eol=lf
+data/energy/* text eol=lf
+models/highway.json text eol=lf
