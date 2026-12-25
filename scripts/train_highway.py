@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import scipy
 import sklearn
 from sklearn.linear_model import Ridge
 from sklearn.model_selection import LeaveOneGroupOut
@@ -17,6 +18,8 @@ from src.highway import AUDIT, FEATURES, MODEL, Curve, features
 from src.vehicles import VEHICLES
 
 DATA = ROOT / "data" / "energy"
+BOOTSTRAP_DRAWS = 10_000
+SEED = 42
 
 
 def digest(raw):
@@ -55,6 +58,18 @@ def score(residual, speed, trips):
                 trip_abs_p90=round(float(np.quantile(np.abs(errors), .9)), 5))
 
 
+def paired_reduction(trips, actual, baseline, model):
+    """Resample whole trips jointly for both methods. OOF predictions stay fixed."""
+    _, group, count = np.unique(trips, return_inverse=True, return_counts=True)
+    delta = np.abs(baseline - actual) - np.abs(model - actual)
+    totals = np.bincount(group, weights=delta)
+    draws = np.random.default_rng(SEED).integers(len(count), size=(BOOTSTRAP_DRAWS, len(count)))
+    gains = totals[draws].sum(axis=1) / count[draws].sum(axis=1)
+    lower, upper = np.quantile(gains, [.025, .975])
+    return dict(estimate=round(float(delta.mean()), 5), groups=len(count),
+                p025=round(float(lower), 5), p975=round(float(upper), 5))
+
+
 def fit(x, y):
     return Ridge(alpha=1.0, positive=True, tol=1e-8, solver="lbfgs").fit(x, y)
 
@@ -87,6 +102,10 @@ def train():
         metrics[name] = dict(windows=int(m.sum()), trips=len(np.unique(group[m])))
         for method, pred in predictions.items():
             metrics[name][method] = score(pred[m] - y[m], speed[m], group[m])
+        metrics[name]["mae_reduction"] = {
+            key: paired_reduction(group[m], y[m], predictions[key][m], predictions["model"][m])
+            for key in ("constant", "speed_band")
+        }
     for segment in ("all", "100+"):
         for key in ("mae", "trip_mae"):
             if metrics[segment]["model"][key] >= metrics[segment]["constant"][key]:
@@ -101,7 +120,9 @@ def train():
         raise ValueError("Export differs from fitted estimator")
     raw = (json.dumps(model, indent=2) + "\n").encode()
     report = dict(model_sha256=digest(raw), estimator="Ridge(alpha=1.0, positive=True)",
-                  sklearn=sklearn.__version__, numpy=np.__version__, validation="LeaveOneGroupOut(trip)",
+                  sklearn=sklearn.__version__, numpy=np.__version__, scipy=scipy.__version__,
+                  validation="LeaveOneGroupOut(trip)",
+                  bootstrap=dict(unit="trip", draws=BOOTSTRAP_DRAWS, seed=SEED, refit=False),
                   held_out_trips=len(folds), metrics=metrics, folds=folds)
     return raw, report
 

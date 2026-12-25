@@ -3,7 +3,14 @@
   "estimator": "Ridge(alpha=1.0, positive=True)",
   "sklearn": "1.9.1",
   "numpy": "2.5.4",
+  "scipy": "1.18.1",
   "validation": "LeaveOneGroupOut(trip)",
+  "bootstrap": {
+    "unit": "trip",
+    "draws": 10000,
+    "seed": 42,
+    "refit": false
+  },
   "held_out_trips": 61,
   "metrics": {
     "all": {
@@ -29,6 +36,20 @@
         "bias": 0.00888,
         "trip_mae": 2.07879,
         "trip_abs_p90": 5.65754
+      },
+      "mae_reduction": {
+        "constant": {
+          "estimate": 1.07338,
+          "groups": 61,
+          "p025": 0.71818,
+          "p975": 1.44703
+        },
+        "speed_band": {
+          "estimate": 0.43968,
+          "groups": 61,
+          "p025": 0.20126,
+          "p975": 0.67837
+        }
       }
     },
     "80+": {
@@ -54,6 +75,20 @@
         "bias": -0.17473,
         "trip_mae": 2.59432,
         "trip_abs_p90": 6.27684
+      },
+      "mae_reduction": {
+        "constant": {
+          "estimate": 0.99725,
+          "groups": 55,
+          "p025": 0.57543,
+          "p975": 1.44684
+        },
+        "speed_band": {
+          "estimate": 0.40717,
+          "groups": 55,
+          "p025": 0.09622,
+          "p975": 0.72245
+        }
       }
     },
     "100+": {
@@ -79,6 +114,20 @@
         "bias": -0.0297,
         "trip_mae": 3.33702,
         "trip_abs_p90": 7.40476
+      },
+      "mae_reduction": {
+        "constant": {
+          "estimate": 1.69499,
+          "groups": 40,
+          "p025": 0.96518,
+          "p975": 2.38494
+        },
+        "speed_band": {
+          "estimate": 0.4515,
+          "groups": 40,
+          "p025": 0.11117,
+          "p975": 0.78532
+        }
       }
     },
     "120+": {
@@ -104,6 +153,20 @@
         "bias": 0.53039,
         "trip_mae": 2.96067,
         "trip_abs_p90": 5.84583
+      },
+      "mae_reduction": {
+        "constant": {
+          "estimate": 2.25107,
+          "groups": 18,
+          "p025": 1.01702,
+          "p975": 3.56358
+        },
+        "speed_band": {
+          "estimate": 0.13041,
+          "groups": 18,
+          "p025": -0.43562,
+          "p975": 0.64996
+        }
       }
     }
   },

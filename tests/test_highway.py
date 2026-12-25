@@ -7,6 +7,16 @@ from src.highway import MODEL, load_model
 
 
 class HighwayTest(unittest.TestCase):
+    def test_uncertainty_is_paired_on_held_out_trips(self):
+        audit = json.loads((MODEL.parents[1] / "eval/highway.json").read_text())
+        for segment in audit["metrics"].values():
+            for baseline in ("constant", "speed_band"):
+                paired = segment["mae_reduction"][baseline]
+                self.assertAlmostEqual(paired["estimate"],
+                                       segment[baseline]["mae"] - segment["model"]["mae"], delta=.00002)
+                self.assertEqual(paired["groups"], segment["trips"])
+                self.assertLess(paired["p025"], paired["p975"])
+
     def test_speed_effect_is_positive_and_anchored(self):
         curve = load_model()
         self.assertAlmostEqual(curve.multiplier(100, 25), 1)
