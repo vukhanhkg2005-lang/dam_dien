@@ -54,19 +54,23 @@ def get_station_status(station_id: str, runtime: TripRuntime) -> dict:
                  f'Công suất trụ {node["charger_kw"]:g} kW.')
 
 
+def total_schedule(stops, prefix=""):
+    if not stops:
+        return reply(prefix + "Có thể đến đích mà không cần sạc.")
+    minutes = sum(s["charge_min"] for s in stops)
+    wait = sum(s.get("queue_min", 0) for s in stops)
+    return reply(prefix + f"Còn {len(stops)} lần sạc. Tổng dừng {minutes + wait:g} phút, "
+                 f"gồm {minutes:g} phút sạc và {wait:g} phút chờ.",
+                 prefix + f"Còn {len(stops)} lần sạc, tổng cộng {minutes + wait:g} phút kể cả chờ.")
+
+
 @tool
 def get_charge_schedule(station_id: str | None, scope: Literal["total", "stop"], runtime: TripRuntime) -> dict:
     """Read the remaining charge and queue durations, for one stop or the trip."""
     trip = runtime.context.trip
     stops = trip["active"]["stops"]
-    if not stops:
-        return reply("Theo kế hoạch, bạn có thể đến đích mà không cần sạc.")
-    if scope == "total":
-        minutes = sum(s["charge_min"] for s in stops)
-        wait = sum(s.get("queue_min", 0) for s in stops)
-        return reply(f"Còn {len(stops)} lần sạc. Tổng dừng {minutes + wait:g} phút, "
-                     f"gồm {minutes:g} phút sạc và {wait:g} phút chờ.",
-                     f"Còn {len(stops)} lần sạc, tổng cộng {minutes + wait:g} phút kể cả chờ.")
+    if not stops or scope == "total":
+        return total_schedule(stops)
     stop = scheduled_stop(trip["active"], station_id)
     if not stop:
         return reply("Điểm này không nằm trong lịch sạc còn lại.")
@@ -78,7 +82,7 @@ def get_charge_schedule(station_id: str | None, scope: Literal["total", "stop"],
 @tool
 def predict_energy(vehicle_id: str | None, soc: Annotated[float | None, Field(ge=0, le=100)],
                    weather: Literal["rain", "dry"] | None, station_id: str | None,
-                   runtime: TripRuntime) -> dict:
+                   runtime: TripRuntime, include_schedule: bool = False) -> dict:
     """Recompute a hypothetical trip from the current checkpoint or inspect an approved arrival."""
     context = runtime.context
     trip = context.trip
@@ -94,6 +98,9 @@ def predict_energy(vehicle_id: str | None, soc: Annotated[float | None, Field(ge
         plan = context.plan_trip(scenario)
     if not plan:
         return reply("Mô phỏng chưa tìm được lộ trình giữ đủ 10% pin. Hãy kiểm tra lại mức pin hoặc điểm đi.")
+    if include_schedule:
+        label = vehicle.name.removeprefix("VinFast ")
+        return total_schedule(plan["stops"], f"Mô phỏng {label}, pin {initial:g}%. " if modified else "")
     if station_id:
         stop = scheduled_stop(plan, station_id)
         if not stop:
@@ -224,6 +231,12 @@ def propose_replan(incident: Literal["full", "offline", "drain", "traffic", "out
     if not plan["stops"]:
         return reply(f'Mô phỏng có thể đi thẳng, tới đích còn {plan["legs"][-1]["arrival_soc"]:g}% pin.')
     first = plan["stops"][0]
+    if station_id and station_id != context.trip["active"]["stops"][0]["id"]:
+        name = station_name(route_node(context, station_id))
+        stops = " → ".join(station_name(s) for s in plan["stops"])
+        return reply(f'Mô phỏng bỏ trạm {name}. Lịch sạc mới qua {stops}. '
+                     f'Pin thấp nhất {plan["min_soc"]:g}%. Lịch hiện tại vẫn được giữ.',
+                     f'Mô phỏng bỏ trạm {name}. Ghé {station_name(first)} trước, còn {first["arrival_soc"]:g}% pin.')
     summary = f'Mô phỏng ghé {station_name(first)}, tới nơi còn {first["arrival_soc"]:g}% pin.'
     return reply(f'{summary} Còn {plan["total_min"]:g} phút đến đích. Lịch hiện tại vẫn được giữ.', summary)
 

@@ -18,6 +18,14 @@ DESTINATION = phrase(r"(?:toi|den|tai|o) (?:dich|noi|diem cuoi)|cuoi (?:chuyen|h
 FOLLOW_UP = phrase(r"^(?:the|vay|neu|con|hay|doi sang|thu)|thi sao|(?:o|den|toi|luc|thoi gian|muc) do|tram (?:do|ay|nay)")
 RANGE = phrase(r"km|bao xa|tam di|quang duong")
 COMPARE = phrase(r"so sanh|nhanh (?:hon|nhat)|som hon|toi uu hon|phuong an nao|lua chon nao")
+REVIEW = phrase(r"(?:chon|dung|xem|ap dung|lay|duyet) (?:phuong an|lich sac|muc) (?:vua roi|do|nay|ay)")
+CURRENT = phrase(r"hien tai|lich goc|lich cu|da duyet|ban dau|thuc te")
+STOP_COUNT = phrase(r"(?:dung|sac|ghe tram) (?:may|bao nhieu) (?:lan|tram)|"
+                    r"(?:may|bao nhieu) lan (?:dung|sac)|(?:phai|can) (?:dung )?sac (?:nua )?khong")
+UNRESOLVED_STATION = phrase(
+    r"(?:tram|tru)(?: sac)? (?!(?:sac|do|ay|nay|dau|ke|tiep|cuoi|thu|hai|ba|o|tai|co|con|dang|"
+    r"bao|bi|hong|loi|day|kin|het|mat|khong|toi|trong|nao|tren|sap|hoat|gan|da (?:day|hong|het)|[0-9]+)\b)[a-z0-9]+"
+)
 MINUTES = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:ph[uú]t|p|min)\b", re.I)
 CHARGING = phrase("sac|nap dien")
 UNKNOWN_STOP = re.compile(
@@ -156,7 +164,8 @@ def route_question(state, context):
     last = history[-1] if history else {}
     previous = last.get("args", {})
     previous_minutes = last.get("window", previous.get("minutes"))
-    follow = bool(FOLLOW_UP.search(text))
+    current = CURRENT.search(text)
+    follow = bool(FOLLOW_UP.search(text) and not current)
     times = charge_times(context.question)
     location_text = text
     charging = CHARGING.search(text)
@@ -170,22 +179,32 @@ def route_question(state, context):
         return {"answer": "Điểm bạn hỏi nằm ngoài tuyến đã chọn. Hãy kiểm tra lại tên trạm."}
     if not named and UNKNOWN_STOP.search(location_text):
         return {"answer": "Tôi chưa xác định được trạm này trên tuyến. Bạn cho biết tên trạm nhé."}
+    status = STATUS.search(text) and not phrase("khong con cho").search(text)
+    if not named and (status or times) and UNRESOLVED_STATION.search(location_text):
+        return {"answer": "Chưa xác định được trạm trên tuyến. Hãy kiểm tra lại tên trạm."}
     if len(times) > 2 or any(not t.isdecimal() or not 5 <= int(t) <= 120 for t in times):
         return {"answer": "Hãy chọn một hoặc hai thời lượng sạc, từ 5 đến 120 phút nguyên."}
     comparing = bool(COMPARE.search(text))
-    contextual = previous.get("station_id") if follow or comparing or times and not charging else None
+    category = next((key for key, pattern in CATEGORY.items() if pattern.search(text)), None)
+    visit = category or ("all" if label == "amenity" else None)
+    review = REVIEW.search(text)
+    use_previous = not current and (follow or comparing or review or visit or times and not charging)
+    contextual = previous.get("station_id") if use_previous else None
     station = resolve_stop(text, context, named or contextual)
-    if STATUS.search(text) and (named or phrase("tram|tru").search(text)):
+    if status and (named or phrase("tram|tru").search(text)):
         if not station:
             return {"answer": "Bạn muốn kiểm tra trạm nào trên tuyến?"}
         return invoke_tool(get_station_status, station_id=station)
     incident_text = re.sub(r"\b(?:o|tai) day\b", "", text)
     incident = next((kind for kind, pattern in INCIDENT_CUES.items() if pattern.search(incident_text)), None)
-    if times or comparing or incident:
+    if times or comparing or incident or review:
         soc = extract_soc(context.question)
         if ((vehicle and vehicle != context.vehicle.id) or (soc is not None and soc != trip["soc"])
                 or len(set(models)) > 1):
             return {"answer": "Xe hoặc mức pin khác chuyến hiện tại. Hãy lập chuyến mới rồi thử lại."}
+        if (trip["weather"] == "dry" and phrase("troi mua|gap mua").search(text)
+                or trip["weather"] == "rain" and phrase("troi kho|het mua").search(text)):
+            return {"answer": "Thời tiết khác chuyến hiện tại. Hãy chọn lại thời tiết và lập chuyến mới để thử."}
         if incident and (times or comparing):
             return {"answer": "Bạn muốn mô phỏng sự cố hay thử thời lượng sạc trên lịch hiện tại?"}
     if incident:
@@ -193,8 +212,10 @@ def route_question(state, context):
         return invoke_tool(propose_replan, incident=incident, station_id=affected)
     if times and not (contextual or named or charging):
         return {"answer": "Bạn muốn thử thời gian sạc ở trạm nào?"}
-    category = next((key for key, pattern in CATEGORY.items() if pattern.search(text)), None)
-    visit = category or ("all" if label == "amenity" else None)
+    if review and not times and not comparing:
+        if not previous_minutes or not contextual or contextual != station:
+            return {"answer": "Bạn muốn thử sạc bao nhiêu phút ở trạm nào?"}
+        return route_trial(context, history, station, [previous_minutes], False, False)
     distance = bool(RANGE.search(text))
     if times or comparing:
         distance = distance or bool(follow and previous.get("include_range") and not visit
@@ -215,6 +236,12 @@ def route_question(state, context):
     if station and visit:
         minutes = previous_minutes if station == contextual else None
         return invoke_tool(search_nearby_places, station_id=station, category=visit, minutes=minutes)
+    if not named and (STOP_COUNT.search(text) or label == "charge" and TOTAL.search(text)):
+        if not current and last.get("tool") == "predict_energy" and not vehicle and extract_soc(context.question) is None:
+            return invoke_tool(predict_energy, vehicle_id=previous["vehicle_id"], soc=previous["soc"],
+                               weather=previous["weather"], station_id=None, include_schedule=True)
+        if not vehicle and extract_soc(context.question) is None:
+            return invoke_tool(get_charge_schedule, station_id=None, scope="total")
     energy = route_energy(text, label, context, last, follow, named, vehicle)
     if energy:
         return energy

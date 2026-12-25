@@ -164,3 +164,22 @@ class DialogueTest(unittest.TestCase):
             answer = self.ask(f"Sạc {minutes} phút ở Thảo Điền thì ăn uống ở đâu?")
             self.assertLessEqual(len(answer), 160)
             self.assertIn("phút", answer)
+
+    def test_suggested_questions_and_review_reuse_only_a_compatible_trial(self):
+        self.ask("Thử sạc 10 phút")
+        self.assertIn("dư 0 phút", self.ask("Lúc sạc ăn gì?"))
+        result = self.service.chat("owner", self.trip_id, "Dùng phương án đó đi", False, None)
+        self.assertEqual(result["review"]["edit"]["minutes"], 10)
+        self.assertEqual(self.service.get("owner", self.trip_id), self.initial)
+        for question in ("Trạm Đà Lạt còn chỗ không?", "Trạm sạc Đà Lạt có đầy không?"):
+            self.assertNotIn("Thảo Điền", self.ask(question))
+        for question in ("Trời mưa thì sạc 15 phút có đủ không?", "Chọn phương án đó"):
+            self.assertNotIn("review", self.service.chat("owner", self.trip_id, question, False, None))
+        self.assertIn("2 lần", self.ask("Vậy tôi phải dừng mấy lần?"))
+
+    def test_charge_questions_follow_the_vehicle_until_return_to_actual_trip(self):
+        self.ask("Nếu đổi sang VF8 với 85% pin thì sao?")
+        self.assertIn("không cần sạc", self.ask("Có phải sạc không?"))
+        self.assertIn("55 phút", self.ask("Tổng thời gian sạc theo lịch hiện tại?"))
+        self.assertIn("Mô phỏng", self.ask("Nếu trạm tới không còn chỗ thì sao?"))
+        self.assertIn("Long Khánh", self.ask("Nếu trạm Long Khánh bị hỏng thì làm sao?"))
