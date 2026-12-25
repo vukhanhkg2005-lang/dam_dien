@@ -99,6 +99,17 @@
     <p class="trip-message" id="trip-message" role="status"></p>
     <p class="trip-profile" id="trip-profile"></p>
     <dl class="trip-metrics" id="trip-metrics"></dl>
+    <section id="risk-panel" aria-labelledby="risk-title" hidden>
+      <div class="risk-head">
+        <div><p class="eyebrow">NẾU XE HAO PIN HƠN DỰ KIẾN</p><h3 id="risk-title">Mức dự phòng</h3></div>
+        <button type="button" id="risk-toggle" aria-expanded="false" aria-controls="risk-details" class="quiet">So sánh lịch sạc</button>
+      </div>
+      <div id="risk-details" hidden>
+        <p id="risk-note">Mỗi lịch được thử với cùng bộ sai số từ các chuyến BMW i3. Số lần xuống dưới 10% pin càng ít càng tốt. Đây là mô phỏng, chưa đo trên VinFast.</p>
+        <div id="risk-options" aria-live="polite"></div>
+        <p class="risk-caption">Mức đệm là phần điện tính thêm khi lập lịch. Mỗi chặng vẫn cần giữ 10% pin. Lịch chỉ đổi sau khi bạn duyệt.</p>
+      </div>
+    </section>
     <section id="charge-tuner" class="charge-tuner" aria-labelledby="charge-tuner-title" hidden>
       <div><p class="eyebrow">LẦN SẠC TRƯỚC TRẠM CUỐI</p><h3 id="charge-tuner-title">Điều chỉnh thời gian sạc</h3></div>
       <div class="charge-controls"><label for="charge-stop">Trạm sạc<select id="charge-stop"></select></label>

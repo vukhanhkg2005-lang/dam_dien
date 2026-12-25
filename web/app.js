@@ -204,6 +204,9 @@ function controls() {
   byId("charge-stop").disabled = busy || disconnected;
   byId("charge-minutes").disabled = busy || disconnected;
   byId("charge-apply").disabled = busy || disconnected || !chargeEstimate?.safe;
+  for (const button of document.querySelectorAll("#risk-panel button")) {
+    button.disabled = busy || disconnected || focused || trip?.state !== "active";
+  }
   for (const button of document.querySelectorAll("[data-event]")) {
     const kind = button.dataset.event;
     const needsStation = ["full", "offline"].includes(kind);
@@ -362,6 +365,72 @@ function renderChargeTuner() {
   scheduleChargePreview();
 }
 
+const riskNames = {fast: "Nhanh", balanced: "Cân bằng", cautious: "Thận trọng"};
+
+function toggleRisk(open) {
+  byId("risk-toggle").textContent = open ? "Thu gọn" : "So sánh lịch sạc";
+  byId("risk-toggle").setAttribute("aria-expanded", String(open));
+  byId("risk-details").hidden = !open;
+  if (!open) byId("risk-options").replaceChildren();
+}
+
+function riskCard(option, id, result) {
+  const card = element("article", undefined, "risk-card" + (option.selected ? " current" : ""));
+  const name = element("div", undefined, "risk-name");
+  const label = riskNames[option.mode];
+  name.append(element("h4", label), element("span", option.selected ? "Đang dùng" :
+    "Đệm " + format(option.budget_bp / 100 - 100) + "%"));
+  card.append(name);
+  if (!option.available) {
+    card.append(element("p", "Chưa có lịch giữ đủ 10% pin với mức đệm này."));
+    return card;
+  }
+  const delta = option.delta_min;
+  const difference = delta ? (delta > 0 ? " · +" : " · −") + format(Math.abs(delta)) + " phút" : "";
+  const risk = option.replay;
+  const track = element("span", undefined, "risk-track");
+  const fill = element("i");
+  fill.style.width = (100 * risk.breaches / risk.trials) + "%";
+  track.append(fill);
+  track.setAttribute("aria-hidden", "true");
+  card.append(element("strong", format(option.total_min) + " phút" + difference),
+    element("p", risk.breaches + "/" + risk.trials + " lần dưới 10% pin", "risk-trials"), track);
+  if (risk.before_charge && option.stops.length) {
+    card.append(element("p", "Trong đó có " + risk.before_charge + " lần trước trạm sạc đầu tiên."));
+  }
+  const stops = option.stops.map(stop => place(stop.id) + " (" + format(stop.minutes) + " phút)");
+  card.append(element("p", stops.join(" → ") || "Đi thẳng, không dừng sạc.", "risk-stops"));
+  if (!option.selected) {
+    const button = element("button", "Xem lịch " + label, "quiet");
+    button.type = "button";
+    button.addEventListener("click", () => act(async () => {
+      if (focused || disconnected || id !== trip.id || result.revision !== trip.revision) return;
+      showTrip(await request(tripPath(id) + "/risk", {
+        revision: result.revision, version: result.version, mode: option.mode
+      }));
+      byId("review").scrollIntoView({block: "center"});
+      byId("review").focus({preventScroll: true});
+    }));
+    card.append(button);
+  }
+  return card;
+}
+
+byId("risk-toggle").addEventListener("click", () => act(async () => {
+  if (!byId("risk-details").hidden) return toggleRisk(false);
+  const {id, revision} = trip;
+  byId("risk-toggle").textContent = "Đang mô phỏng…";
+  try {
+    const result = await request(tripPath(id) + "/risk-preview", {revision});
+    if (focused || trip.id !== id || trip.revision !== result.revision) return;
+    byId("risk-options").replaceChildren(...result.options.map(item => riskCard(item, id, result)));
+    toggleRisk(true);
+    byId("risk-panel").scrollIntoView({block: "start"});
+  } finally {
+    if (byId("risk-details").hidden) toggleRisk(false);
+  }
+}));
+
 function showTrip(next) {
   setConnection(true);
   if (!trip || trip.id !== next.id || trip.revision !== next.revision) {
@@ -373,6 +442,10 @@ function showTrip(next) {
   const plan = activePlan();
   const pending = next.state === "pending";
   const arrived = hasArrived();
+  toggleRisk(false);
+  byId("risk-panel").hidden = next.state !== "active";
+  const approvedMode = riskNames[next.risk?.mode || "fast"];
+  byId("risk-title").textContent = "Lịch " + approvedMode;
   byId("trip").hidden = false;
   byId("focus-toggle").hidden = false;
   byId("create").textContent = "Lập hành trình mới";
@@ -397,7 +470,13 @@ function showTrip(next) {
   const adjustment = plan?.charge_adjustment;
   const review = byId("review-detail");
   review.replaceChildren();
-  if (pending && adjustment?.next_point) {
+  if (pending && next.proposed_risk) {
+    const change = plan.total_min - next.previous_plan.total_min;
+    review.append(element("p", approvedMode + " → " + riskNames[next.proposed_risk.mode] + " · " +
+      (change === 0 ? "Cùng thời gian" : (change > 0 ? "Thêm " : "Bớt ") + format(Math.abs(change)) + " phút")));
+    review.append(element("p", plan.stops.map(s => place(s.id) + " (" + format(s.charge_min) + " phút)").join(" → ")
+      || "Đi thẳng, không dừng sạc."));
+  } else if (pending && adjustment?.next_point) {
     review.append(element("p", "Sạc tại " + place(adjustment.station_id) +
       (adjustment.station_simulated ? " (trạm giả lập)" : "") + ": " +
       format(adjustment.previous_minutes) + " → " + format(adjustment.minutes) + " phút."));
@@ -409,6 +488,8 @@ function showTrip(next) {
   byId("trip-profile").textContent = [place(next.origin || "start"), place(next.destination || "end")].join(" – ") + " · " + (vehicles.find(v => v.id === next.vehicle_id)?.name || "Xe tham chiếu");
   if (next.highway) byId("trip-profile").textContent += " · Cao tốc " + next.highway.speed +
     " km/h · " + format(next.highway.temp_c) + " °C";
+  if (next.risk || next.proposed_risk) byId("trip-profile").textContent +=
+    " · " + riskNames[(next.proposed_risk || next.risk).mode];
   renderLegs(plan);
   renderChargeTuner();
   stationExplorer.setPlan(planForPreview());
@@ -511,6 +592,7 @@ function suggestQuestions() {
   if (list.hidden) return;
   const stops = trip.active.stops.length;
   const prompts = ["Đến đích còn bao nhiêu pin?"];
+  prompts.push("So sánh rủi ro thiếu pin");
   if (trip.highway) prompts.push(trip.vehicle_id === "vf3" ?
     "So sánh 80 và 100 km/h trên cao tốc" : "So sánh 90 và 120 km/h trên cao tốc");
   if (stops) prompts.push("Tổng thời gian sạc?", "Lúc sạc ăn gì?");

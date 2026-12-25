@@ -194,3 +194,24 @@ body.drive .chat-turn p{max-width:100%}
 #express-delta{color:#b2bdb9;margin-top:4px}
 #ml-warning{color:var(--accent)}
 @media(max-width:380px){.motorway-controls{gap:10px;grid-template-columns:minmax(0,1fr) 5.2rem}}
+#risk-panel{padding:16px 18px;margin:18px 0;border:1px solid #4d4940;border-radius:14px;background:linear-gradient(126deg,#23221f,#17191c 75%)}
+.risk-head,.risk-name{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.7rem}
+#risk-title,.risk-card h4{margin:0;letter-spacing:-.02em;font-size:1.08rem}
+.risk-head .eyebrow{margin:0 0 .3rem}
+#risk-toggle{border-color:#8b704c;color:#f1d8ae}
+#risk-note,.risk-caption,.risk-card p{margin:.62rem 0;font-size:.88rem;color:#c5c8cc;line-height:1.45}
+.risk-caption{margin-bottom:0;font-size:.83rem}
+#risk-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;font-variant-numeric:tabular-nums}
+.risk-card{display:flex;flex-direction:column;gap:7px;min-width:0;overflow-wrap:anywhere;background:#121518;border:1px solid #383b3e;border-radius:12px;padding:15px}
+.risk-card.current{border-color:#b49261;background:#27231e}
+.risk-card p{margin:0}
+.risk-name span{color:#dec59e;font-size:.79rem;font-weight:600}
+.risk-card strong{font-size:1.34rem;letter-spacing:-.025em}
+.risk-track{display:block;height:5px;border-radius:4px;background:#363b40;overflow:hidden}
+.risk-track i{display:block;height:100%;background:#efaf72}
+.risk-card .risk-stops{flex:1;color:#becac3}
+.risk-card .risk-trials{color:#f4cea8}
+.risk-card button{margin-top:6px;width:100%;font-size:.9rem}
+body.drive #risk-panel{display:none}
+@media(max-width:850px){#risk-options{grid-template-columns:1fr}.risk-card{gap:6px}.risk-card button{min-height:44px}}
+@media(max-width:520px){#risk-panel{padding:12px}#risk-toggle{width:100%}}
