@@ -15,7 +15,8 @@ PROFILE = phrase(r"dung luong|bao nhieu kwh|pin may kwh|thong so|ho so xe|cong s
 STATUS = phrase(r"tinh trang|trang thai|con cho|trong khong|con trong|dang trong|con tru|con hoat dong|"
                 r"con dung duoc|(?:day|hong|kin cho) (?:chua|khong)")
 DESTINATION = phrase(r"(?:toi|den|tai|o) (?:dich|noi|diem cuoi)|cuoi (?:chuyen|hanh trinh)")
-FOLLOW_UP = phrase(r"^(?:the|vay|neu|con|hay|doi sang|thu)|thi sao|(?:o|den|toi|luc) do|tram (?:do|ay|nay)")
+FOLLOW_UP = phrase(r"^(?:the|vay|neu|con|hay|doi sang|thu)|thi sao|(?:o|den|toi|luc|thoi gian|muc) do|tram (?:do|ay|nay)")
+RANGE = phrase(r"km|bao xa|tam di|quang duong")
 COMPARE = phrase(r"so sanh|nhanh (?:hon|nhat)|som hon|toi uu hon|phuong an nao|lua chon nao")
 MINUTES = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:ph[uú]t|p|min)\b", re.I)
 CHARGING = phrase("sac|nap dien")
@@ -33,7 +34,7 @@ CATEGORY = {
 
 
 def invoke_tool(tool, **args):
-    call = {"name": tool.name, "args": args, "id": "trip-query"}
+    call = {"name": tool.name, "args": args, "id": tool.name}
     return {"messages": [AIMessage(content="", tool_calls=[call])],
             "selected_tool": {"tool": tool.name, "args": args}}
 
@@ -154,6 +155,7 @@ def route_question(state, context):
     history = state.get("conversation_history", [])
     last = history[-1] if history else {}
     previous = last.get("args", {})
+    previous_minutes = last.get("window", previous.get("minutes"))
     follow = bool(FOLLOW_UP.search(text))
     times = charge_times(context.question)
     location_text = text
@@ -192,8 +194,17 @@ def route_question(state, context):
     if times and not (contextual or named or charging):
         return {"answer": "Bạn muốn thử thời gian sạc ở trạm nào?"}
     category = next((key for key, pattern in CATEGORY.items() if pattern.search(text)), None)
-    if (times or comparing) and not (label == "amenity" or category):
-        return route_trial(context, history, station, times, comparing, bool(phrase("km|bao xa|tam di").search(text)))
+    visit = category or ("all" if label == "amenity" else None)
+    distance = bool(RANGE.search(text))
+    if times or comparing:
+        distance = distance or bool(follow and previous.get("include_range") and not visit
+                                    and not phrase("pin|soc|phan tram").search(text))
+        trial = route_trial(context, history, station, times, comparing, distance)
+        if visit and "selected_tool" in trial:
+            trial["visit_category"] = visit
+        return trial
+    if distance and follow and contextual == station and previous_minutes and not visit:
+        return route_trial(context, history, station, [previous_minutes], False, True)
     if follow and named and label == "other" and not vehicle:
         if last.get("tool") == "get_charge_schedule":
             return invoke_tool(get_charge_schedule, station_id=named, scope="stop")
@@ -201,10 +212,9 @@ def route_question(state, context):
             return invoke_tool(search_nearby_places, station_id=named, category=previous["category"], minutes=None)
         if last.get("tool") == "get_station_status":
             return invoke_tool(get_station_status, station_id=named)
-    if station and (label == "amenity" or category):
-        minutes = previous.get("minutes") if station == contextual else None
-        return invoke_tool(search_nearby_places, station_id=station, category=category or "all",
-                           minutes=int(times[0]) if times else minutes)
+    if station and visit:
+        minutes = previous_minutes if station == contextual else None
+        return invoke_tool(search_nearby_places, station_id=station, category=visit, minutes=minutes)
     energy = route_energy(text, label, context, last, follow, named, vehicle)
     if energy:
         return energy

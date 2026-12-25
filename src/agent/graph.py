@@ -18,9 +18,9 @@ from ..assistant_nlu import extract
 from ..assistant_scope import normalize, question_cues
 from ..intent import HOLD, render_answer
 from ..vehicles import Vehicle
-from .dialogue import route_question
+from .dialogue import invoke_tool, route_question
 from .safety import validate_plan
-from .tools import READ_TOOLS
+from .tools import READ_TOOLS, search_nearby_places
 
 LOG = logging.getLogger("ev")
 MAX_PLAN_ATTEMPTS = 3
@@ -47,6 +47,8 @@ class AgentState(TypedDict, total=False):
     extraction: dict
     messages: list
     selected_tool: dict
+    visit_category: str | None
+    trial_result: dict
     review: dict
     answer: str
     attempts: int
@@ -68,6 +70,7 @@ class RequestContext:
     plan_trip: Callable | None = None
     review_charge: Callable | None = None
     simulate_event: Callable | None = None
+    trials: dict = field(default_factory=dict)
     timing: list[dict] = field(default_factory=list)
 
 
@@ -151,6 +154,34 @@ def trace_tool(request, execute):
     return response
 
 
+def after_tool(state: AgentState):
+    message = state["messages"][-1]
+    if (state.get("visit_category") and not state["driving_mode"] and message.status == "success"
+            and json.loads(message.content).get("review")):
+        return "plan_visit_node"
+    return "response_synthesizer_node"
+
+
+@traced
+def plan_visit_node(state: AgentState, runtime: Runtime[RequestContext]):
+    """Use only the selected safe option, never an arbitrary time from the question."""
+    result = json.loads(state["messages"][-1].content)
+    edit = result["review"]["edit"]
+    visit = invoke_tool(search_nearby_places, station_id=edit["station_id"], minutes=edit["minutes"],
+                        category=state["visit_category"])
+    return {"messages": visit["messages"], "trial_result": result, "visit_category": None}
+
+
+def combine_trial_and_visit(trial, visit):
+    """Keep the reserve warning intact, even for a long point-of-interest name."""
+    for first, second in (("answer", "answer"), ("short", "answer"), ("short", "short")):
+        detail = visit[second] if visit else "Chưa kiểm tra được tiện ích tại trạm."
+        combined = trial[first].rstrip() + " " + detail
+        if len(combined) <= 160:
+            return combined
+    return trial["short"]
+
+
 def driving_answer(trip, label):
     if label == "other":
         return HOLD
@@ -190,12 +221,18 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
     review = None
     if state.get("messages"):
         message = state["messages"][-1]
-        if message.status == "success":
-            result = json.loads(message.content)
+        output = json.loads(message.content) if message.status == "success" else None
+        trial = state.get("trial_result")
+        result = trial or output
+        if result:
             answer = result["short" if state["driving_mode"] else "answer"]
             turn.update(state["selected_tool"])
+            if result.get("review"):
+                turn["window"] = result["review"]["edit"]["minutes"]
             if not state["driving_mode"]:
                 review = result.get("review")
+                if trial:
+                    answer = combine_trial_and_visit(trial, output)
         else:
             answer = "Chưa kiểm tra được dữ liệu. Hãy thử lại khi xe đã dừng."
     elif state.get("answer"):
@@ -230,7 +267,8 @@ class AgentGraph:
         self.checkpointer = checkpointer
         builder = StateGraph(AgentState, context_schema=RequestContext)
         nodes = (telemetry_and_planner_node, incident_replan_node, safety_validator_node,
-                 intent_router_node, tool_planner_node, response_synthesizer_node, human_approval_interrupt)
+                 intent_router_node, tool_planner_node, plan_visit_node, response_synthesizer_node,
+                 human_approval_interrupt)
         for node in nodes:
             builder.add_node(node.__name__, node)
         builder.add_conditional_edges(START, start_node, [
@@ -244,7 +282,8 @@ class AgentGraph:
         builder.add_edge("intent_router_node", "tool_planner_node")
         builder.add_conditional_edges("tool_planner_node", lambda state: bool(state.get("messages")),
                                       {True: "trip_tools", False: "response_synthesizer_node"})
-        builder.add_edge("trip_tools", "response_synthesizer_node")
+        builder.add_conditional_edges("trip_tools", after_tool, ["plan_visit_node", "response_synthesizer_node"])
+        builder.add_edge("plan_visit_node", "trip_tools")
         builder.add_edge("response_synthesizer_node", END)
         builder.add_edge("human_approval_interrupt", END)
         self.builder = builder

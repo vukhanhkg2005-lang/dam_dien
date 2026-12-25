@@ -139,13 +139,17 @@ def search_nearby_places(station_id: str, category: Literal["food", "rest", "pla
         name = name[:49].rstrip() + "…"
     return reply(f'{station_name(node)} có {name}. Đi bộ mỗi chiều {place["walk_min"]:g} phút. '
                  f'Cả đi, ghé và về {duration:g} phút, dư {window - duration:g} phút.',
-                 f'Ghé {name}. Cả đi và về dự kiến {duration:g} phút.')
+                 f'Ghé {name}. Cả đi và về {duration:g} phút, dư {window - duration:g} phút.')
 
 
 def charge_trial(context, station_id, minutes):
-    return context.review_charge(context.trip, {
-        "revision": context.trip["revision"], "station_id": station_id, "minutes": minutes,
-    })
+    # The cache lives for one HTTP request, including its dependent visit lookup.
+    key = (station_id, minutes)
+    if key not in context.trials:
+        context.trials[key] = context.review_charge(context.trip, {
+            "revision": context.trip["revision"], "station_id": station_id, "minutes": minutes,
+        })
+    return context.trials[key]
 
 
 def review_card(context, option):
@@ -175,7 +179,8 @@ def simulate_charge(station_id: str, minutes: ChargeMinutes, include_range: bool
     if include_range:
         return reply(f'Sạc {minutes} phút thêm khoảng {option["gain_km"]:g} km. '
                      f'Tầm đi tới mức 10% pin là {option["range_km"]:g} km. {reason}',
-                     f'Sạc {minutes} phút. Dự kiến đi được {option["range_km"]:g} km trước khi còn 10% pin.')
+                     f'Sạc {minutes} phút. Dự kiến đi được {option["range_km"]:g} km trước khi còn 10% pin.',
+                     review=review_card(context, option))
     summary = (f'Sạc {minutes} phút, rời trạm với {option["departure_soc"]:g}% pin. '
                f'{reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.')
     short = f'Mô phỏng {minutes} phút. {reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.'

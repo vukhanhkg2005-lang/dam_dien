@@ -130,3 +130,37 @@ class DialogueTest(unittest.TestCase):
         for question in ("Trạm ở đây còn chỗ không?", "Trạm Thảo Điền có đầy không?"):
             self.assertIn("giả lập", self.ask(question))
         self.assertEqual(self.service.get("owner", self.trip_id), self.initial)
+
+    def test_chained_tools_use_one_validated_preview_and_retain_context(self):
+        self.service.review_charge = Mock(wraps=self.service.review_charge)
+        with self.assertLogs("ev", "INFO") as logs:
+            result = self.service.chat("owner", self.trip_id,
+                "Sạc 25 phút đến trạm kế còn bao nhiêu pin, kịp ghé quán ăn không?", False, None)
+        calls = [node["tool"] for rec in logs.records for node in json.loads(rec.getMessage())["nodes"]
+                 if "tool" in node]
+        self.assertEqual(calls, ["simulate_charge", "search_nearby_places"])
+        self.service.review_charge.assert_called_once()
+        self.assertIn("15.9%", result["answer"])
+        self.assertIn("Đi bộ", result["answer"])
+        self.assertEqual(result["review"]["edit"]["minutes"], 25)
+        self.assertIn("dư 11 phút", self.ask("Ở đó có quán cà phê không?"))
+        self.assertIn("101.4 km", self.ask("Với thời gian đó xe đi được bao nhiêu km?"))
+        self.assertIn("45.8 km", self.ask("Thế còn 10 phút?"))
+
+    def test_failed_first_tool_never_offers_a_visit_or_change(self):
+        self.service.review_charge = Mock(return_value={"safe": False})
+        with self.assertLogs("ev", "INFO") as logs:
+            result = self.service.chat("owner", self.trip_id, "Sạc 10 phút tại Thảo Điền thì ăn gì?", False, None)
+        self.assertNotIn("review", result)
+        self.assertIn("10%", result["answer"])
+        calls = [node["tool"] for rec in logs.records for node in json.loads(rec.getMessage())["nodes"]
+                 if "tool" in node]
+        self.assertEqual(calls, ["simulate_charge"])
+
+    def test_comparison_grounds_followup_in_winning_window(self):
+        self.ask("So sánh sạc 10 và 25 phút ở Thảo Điền")
+        self.assertIn("dư 11 phút", self.ask("Lúc đó có thể ghé cà phê không?"))
+        for minutes in (10, 25):
+            answer = self.ask(f"Sạc {minutes} phút ở Thảo Điền thì ăn uống ở đâu?")
+            self.assertLessEqual(len(answer), 160)
+            self.assertIn("phút", answer)
