@@ -17,6 +17,22 @@ Mở **http://127.0.0.1:8765**. Dừng bằng Ctrl+C. Muốn dùng cổng khác,
 
 Để bật phân loại bổ sung bằng NVIDIA, sao chép `.env.example` thành `.env`, điền `OPENROUTER_API_KEY` rồi khởi động lại server. Cấu hình dùng `nvidia/nemotron-3.5-lightning:free`. Khi thiếu khóa hoặc dịch vụ gián đoạn, chatbot dùng bộ phân loại cục bộ. [Cách giới hạn dữ liệu gửi đi](docs/model.md)
 
+## Thử hội thoại nhiều lượt
+
+Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, **25% pin** và **Trời khô**, rồi lập kế hoạch. Gửi lần lượt ba câu dưới đây trong cùng chuyến.
+
+| Bạn hỏi | Dữ kiện cần kiểm tra trên bản mô phỏng |
+| --- | --- |
+| Nếu sạc ở Thảo Điền 10 phút thì có đủ pin đến Long Khánh không? | Đi thẳng sẽ xuống dưới 10%. Phương án thay thế ghé Long Thành với 12,4% pin. |
+| Thế còn 25 phút? | Rời Thảo Điền với 59,6%, đến Long Khánh còn 15,9%. |
+| Phương án nào nhanh hơn? | Sạc 25 phút giúp đến đích sớm hơn 4 phút so với phương án 10 phút có thêm điểm dừng. |
+
+Bấm **Xem và duyệt** để máy chủ kiểm tra lại, sau đó chọn **Dùng phương án mới** hoặc **Giữ kế hoạch cũ**. Tin nhắn không thể tự xác nhận thay tài xế. Có thể tải lại trang trong lúc chờ duyệt.
+
+Thử thêm “Sạc 25 phút ở Thảo Điền thì ghé cà phê kịp không?”. Trợ lý kiểm tra dự phòng pin trước, sau đó tính thời gian đi bộ hai chiều và thời gian ghé quán. Khi lái xe, ứng dụng ưu tiên thông tin chặng tiếp theo và ẩn thẻ chỉnh lịch.
+
+Ứng dụng lưu tối đa sáu lượt ngữ cảnh có cấu trúc theo chuyến. Tải lại trang sẽ xóa phần văn bản hội thoại trên màn hình. Máy chủ vẫn hiểu câu tiếp nối trong cùng phiên và cùng phiên bản chuyến.
+
 ## Kịch bản kiểm duyệt khoảng hai phút
 
 1. Chọn **TP.HCM – Phan Thiết**, VF 6 Eco, pin **58%** và **Trời khô**. Xem tầm đi tới khi còn 10% pin. Đổi sang VF 5 Plus để so sánh rồi bấm **Lập kế hoạch sạc**.
@@ -39,6 +55,7 @@ python -m pip --cache-dir .local/pip-cache install pytest
 python -B -m unittest discover -s tests -v
 python -B -m pytest -q -p no:cacheprovider
 python -B eval/quality_gate.py
+python -B eval/dialogue.py
 ```
 
 | Chỉ số | Before (PoC) | After (Upgraded) |
@@ -58,6 +75,6 @@ python -B eval/quality_gate.py
 - [Huấn luyện mô hình local](docs/model.md)
 - [Vận hành, bảo vệ dữ liệu và khôi phục](docs/operations.md)
 - [Báo cáo nghiệm thu](docs/acceptance.md)
-- [Kết quả Phase 4 và so sánh đầy đủ với PoC](docs/eval_report.md)
+- [Đánh giá hội thoại, quality gate và so sánh với PoC](docs/eval_report.md)
 
 Mức pin và thời gian sạc là ước tính theo mẫu xe đã chọn. Đường và tiện ích lấy từ nguồn mở. Công suất, tình trạng và hàng chờ trụ được mô phỏng để duyệt tại máy.

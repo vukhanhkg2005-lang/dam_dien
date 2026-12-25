@@ -11,6 +11,7 @@ MASSIVE của Amazon.com, Inc. hoặc các đơn vị liên kết, giấy phép 
 1. Máy chủ kiểm tra phiên sở hữu hành trình. Các câu về chính trị, thể chế, lịch sử lãnh thổ, chỉ dẫn nội bộ và yêu cầu lộ khóa được kiểm tra tại máy trước mọi cuộc gọi API.
 2. Với câu đủ dấu hiệu nghiệp vụ, máy chủ dùng bộ phân loại tại máy. Khi có nhiều nhóm ý định hoặc bộ phân loại chưa chắc chắn, một chuyến đang mở có thể dùng NVIDIA Nemotron 3.5 Lightning bản miễn phí qua OpenRouter để chọn một nhãn.
 3. OpenRouter nhận danh sách tín hiệu cố định như `battery` và `weather`. Câu nguyên văn, lịch sử chat, tên riêng, dữ liệu chuyến và mã phiên ở lại máy. Endpoint NVIDIA miễn phí có thể ghi lại các tín hiệu nhận được theo điều khoản của nhà cung cấp. [Thông tin model](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free)
-4. Máy chủ chỉ nhận nhãn thuộc các ý định đã xác định. Khi API lỗi, quá hạn mức hoặc trả nội dung sai định dạng, bộ phân loại cục bộ tiếp tục xử lý. Nội dung trả lời bằng tiếng Việt, tối đa 160 ký tự, lấy từ trạng thái chuyến và dữ liệu tính tại máy. Mô hình NVIDIA không có công cụ sửa chuyến hoặc xác nhận phương án.
+4. Máy chủ chỉ nhận nhãn thuộc các ý định đã xác định. Khi API lỗi, quá hạn mức hoặc trả nội dung sai định dạng, bộ phân loại cục bộ tiếp tục xử lý. Chế độ lái xe bỏ qua API ngoài.
+5. Bộ điều phối cục bộ kết hợp nhãn, thực thể và ngữ cảnh hội thoại để chọn một trong [tám công cụ chỉ đọc](architecture.md#hội-thoại-và-quyền-gọi-công-cụ). Các câu phức hợp có thể cần hai lần gọi liên tiếp. Số liệu trong câu trả lời lấy từ dữ liệu và phép tính trên máy. NVIDIA không chọn tham số công cụ hoặc xác nhận thay tài xế.
 
 NVIDIA được dùng qua prompt phân loại. Phần huấn luyện cập nhật trọng số của bộ phân loại cục bộ.

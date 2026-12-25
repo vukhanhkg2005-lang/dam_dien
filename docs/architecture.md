@@ -15,7 +15,23 @@ Dặm điện chạy trên HTTP loopback, SQLite và planner số học. Trạng
 
 `human_approval_interrupt` dừng bằng `interrupt()`. Chỉ chủ chuyến có revision đúng mới được gửi `Command(resume=...)`. TripStore ghi quyết định một lần và chỉ áp dụng kết quả khớp revision cùng fingerprint. Khi tiến trình dừng giữa lúc duyệt và commit, lần chạy sau tiếp tục checkpoint hoặc đối chiếu kết quả đã ghi của quyết định đó. Sự cố mới vô hiệu hóa đề xuất cũ. Tài xế có thể giữ kế hoạch trước khi chỉ thử chỉnh sạc và điều kiện vẫn hợp lệ. Reload và restart giữ trạng thái. Phiên có chủ sở hữu khác nhận 404. [LangGraph Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) · [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
-`response_synthesizer_node` dùng dữ kiện đã kiểm tra và giới hạn 24 từ khi `/api/ask` nhận `driving_mode: true`. Giao diện giữ công tắc trong phiên tab, TripStore giữ chế độ gần nhất và tối đa sáu nhãn ý định theo chuyến. Trace JSON ghi thứ tự node, thời gian từng node, số vòng tính và trạng thái `interrupted`, `resumed` hoặc `recovered`. Câu hỏi nguyên văn nằm trong bộ nhớ request. Lịch sử rút gọn chỉ lưu nhãn ý định.
+### Hội thoại và quyền gọi công cụ
+
+`POST /api/ask` nhận `text` cùng các trường tùy chọn `trip_id`, `revision` và `driving_mode`. Web gửi phiên bản đã hiển thị. Sau khi kiểm tra chủ chuyến, máy chủ tạo ngữ cảnh dùng riêng cho yêu cầu. Với câu hỏi cần tính toán, `tool_planner_node` tạo lệnh có kiểu trong `AIMessage.tool_calls`. LangGraph `ToolNode` thực thi công cụ bằng `ToolRuntime` do máy chủ cấp. Trình duyệt không được chỉ định lệnh gọi.
+
+| Công cụ | Phạm vi |
+| --- | --- |
+| `get_vehicle_profile`, `get_station_status` | Đọc hồ sơ xe và tình trạng trạm giả lập trên tuyến. |
+| `get_charge_schedule`, `predict_energy` | Phân biệt một lần sạc với cả chuyến. Tính lại khi tài xế giả định đổi xe, mức pin hoặc thời tiết. |
+| `simulate_charge`, `compare_routes` | Dùng cùng phép tính với thanh chỉnh thời lượng. Xét 5–120 phút tại lần sạc trước trạm cuối, xếp hạng theo tổng thời gian còn lại. |
+| `search_nearby_places` | Lọc địa điểm theo hoạt động và thời gian sạc, gồm cả lượt đi và về. |
+| `propose_replan` | Mô phỏng sự cố trên bản sao chuyến và trạng thái trạm. |
+
+Nếu câu hỏi gồm thử lịch và tìm tiện ích, `plan_visit_node` chỉ phát lệnh thứ hai khi công cụ đầu trả về phương án an toàn. Node lấy trạm và thời lượng của phương án đó rồi xóa yêu cầu tìm kiếm tiếp theo. Một lượt có tối đa hai lần gọi. Kết quả tính lịch được dùng lại trong phạm vi yêu cầu. Khi lái xe, hệ thống bỏ qua bước tìm tiện ích phụ và `response_synthesizer_node` giới hạn 24 từ.
+
+Trả về `answer` và có thể kèm `review` cho lịch thử an toàn. Thẻ nháp chứa `edit` gồm `revision`, `station_id`, `minutes`. Sau khi tài xế bấm **Xem và duyệt**, `POST /api/trips/{id}/charge` kiểm tra lại cả ba trường, tính lại và mở bước chờ duyệt. Chỉ `/decision` mới giải quyết bước chờ. Phiên bản cũ trả 409.
+
+TripStore lưu chế độ gần nhất và tối đa sáu lượt gồm nhãn ý định, tên công cụ chính, tham số đã chuẩn hóa và thời lượng được chọn nếu có. Khi ghi, máy chủ kiểm tra lại chủ chuyến, phiên bản chuyến và lịch sử đã đọc. Đổi phiên bản sẽ xóa ngữ cảnh cũ. Văn bản câu hỏi chỉ nằm trong bộ nhớ của yêu cầu và trang đang mở. Trace JSON ghi tên node, công cụ, trạng thái, thời gian, số vòng tính và trạng thái duyệt. Trace không chứa tham số, mã chuyến hay nội dung hội thoại.
 
 ## 2. Intent, slot và quality gate
 

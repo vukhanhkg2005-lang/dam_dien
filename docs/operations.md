@@ -1,6 +1,6 @@
 # Vận hành tại máy
 
-Dùng Python 3.11 trở lên. Chạy từ thư mục gốc. Tiến trình HTTP lắng nghe loopback. Cookie HttpOnly/SameSite=Strict gắn chuyến với phiên trình duyệt. SQLite lưu băm token sở hữu, trạng thái mô phỏng và nhãn ý định. Trace của LangGraph ghi tên node, thời gian, số lần thử, mã lỗi an toàn và trạng thái duyệt. Nhật ký HTTP chỉ ghi loại thao tác và mã trạng thái.
+Dùng Python 3.11 trở lên. Chạy từ thư mục gốc. Tiến trình HTTP lắng nghe loopback. Cookie HttpOnly/SameSite=Strict gắn chuyến với phiên trình duyệt. SQLite lưu băm token sở hữu, trạng thái mô phỏng và tối đa sáu lượt ngữ cảnh rút gọn. Tham số có thể gồm mã trạm, xe, mức pin và thời gian sạc. Bảo vệ cả cơ sở dữ liệu, checkpoint và bản sao lưu như dữ liệu hành trình. Trace của LangGraph ghi tên node, tên và trạng thái công cụ, thời gian, số lần thử, mã lỗi an toàn và trạng thái duyệt. Nhật ký HTTP chỉ ghi loại thao tác và mã trạng thái.
 
 Các điểm kiểm soát gồm lọc Host và Origin, giới hạn JSON, allowlist tệp tĩnh, CSP, truy vấn tham số, kiểm tra chủ chuyến theo từng thao tác, giao dịch khóa ghi và so revision. Planner và mô hình hỏi đáp không có thông tin đăng nhập hoặc lệnh shell. Bộ giả lập có sự kiện mất API trụ sạc. Khi đó chỉ xét khả năng đi thẳng an toàn và yêu cầu duyệt, hoặc dừng nếu thiếu pin.
 

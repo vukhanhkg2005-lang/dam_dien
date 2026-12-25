@@ -1,5 +1,28 @@
 # Báo cáo quality gate · Dặm điện
 
+## Phase 1 nâng cấp hội thoại đa lượt và gọi công cụ
+
+Mã được kiểm tra tại `839aa39`. Chạy từ thư mục gốc, dùng Python 3.14.8 trên Windows 11, AMD Ryzen 5 5600H, 12 luồng logic. Máy chủ thử nghiệm lắng nghe loopback, dùng SQLite tạm và bộ phân loại cục bộ. Không gọi OpenRouter.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `python -B -m unittest discover -s tests -v` và `python -B -m pytest -q -p no:cacheprovider` | Cùng 73/73 ca, gồm 55 ca cũ |
+| `python -B eval/quality_gate.py` | PASS 14/14, mã thoát 0. Macro-F1 0,9567, schema 100%, khớp slot 97,22% |
+| Lập kế hoạch và sự cố | Hoàn thành 96/96, vi phạm 0/126 phương án, nhất quán duyệt 57/57 |
+| Tải và độ ngắn | 50/50 yêu cầu đồng thời, 6/6 sự cố liên tiếp, 96/96 câu lái xe ≤ 24 từ |
+| P95 lập kế hoạch / đổi kế hoạch / hỏi đáp | 41,85 / 52,05 / 31,85 ms. Mỗi nhóm 60 yêu cầu thành công sau 5 lượt làm nóng |
+| `python -B eval/dialogue.py` | PASS 60/60 hội thoại, 336/336 lượt đúng thứ tự gọi và tham số công cụ chính hoặc từ chối đúng, mã thoát 0 |
+| Trace công cụ và thẻ nháp | 348 lần gọi thành công, 24 lượt dùng hai công cụ, 12/12 so sánh khớp, 60/60 thẻ khớp với thanh chỉnh sạc |
+| Quyền thay đổi chuyến | 336/336 lượt giữ nguyên trạng thái chuyến qua GET. 60/60 câu lái xe ≤ 24 từ và không kèm thẻ nháp |
+
+**Cách đo.** 48 hội thoại kết hợp bốn khu vực, hai hướng và sáu xe giả định. Mỗi hội thoại có năm lượt thử hồ sơ, đổi xe, đổi pin, mưa và kẹt đường. 12 hội thoại còn lại dùng VF 5 Plus đi TP.HCM → Phan Thiết với 25% pin, mỗi hội thoại có tám lượt. Các lượt này kiểm tra thay đổi thời lượng, so sánh, gợi ý cà phê, trạng thái trạm, chỉ dẫn giả và chế độ lái xe. Kiểm tra cả trường hợp không đủ thời gian đi bộ hai chiều và ghé quán.
+
+**Phạm vi.** Đây là kịch bản tạo có chủ đích. Bộ đo đối chiếu trace LangGraph, tham số chính trong TripStore và các dữ kiện cần có trong câu trả lời. Nguồn đối chiếu gồm planner, API xem trước lịch sạc và snapshot địa điểm. Phép đo đánh giá tính nhất quán của hội thoại với ứng dụng. Độ chính xác tiêu hao pin ngoài đường và chất lượng trên câu hỏi tự do của tài xế vẫn cần đo riêng. P95 là một lần chạy bộ đo gốc, chưa bao gồm giao diện hoặc độ trễ của API ngoài.
+
+**Kiểm tra trình duyệt.** Sau khi thử 25 phút ở Thảo Điền, trợ lý ước tính ghé quán mất 14 phút, dư 11 phút. Hỏi tiếp “Vậy còn 10 phút?” cho biết cần qua Long Thành và không có quán cà phê phù hợp. Lịch 25 phút nhanh hơn 4 phút so với lịch 10 phút. Tải lại khi chờ duyệt vẫn hiện hai lựa chọn. Chọn giữ lịch cũ khôi phục 34 phút.
+
+## Số liệu lịch sử của lần nâng cấp từ PoC
+
 Chế độ đo **release**. Kết quả **PASS**.
 
 SHA-256 tập test `030e8abf3a7652251c8c18a80ecf48c72acf18f7a584c5bbb45d0d8ba649b5d5`.
