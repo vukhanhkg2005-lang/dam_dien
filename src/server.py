@@ -23,7 +23,7 @@ for asset in ("garage.js", "garage.css", "explorer.js", "explorer.css",
     FILES["/" + asset] = (asset, "text/css" if asset.endswith(".css") else "text/javascript")
 for car in ("vf3.webp", "vf5.webp", "vf6.webp", "vf7.png", "vf8.png", "vf9.png"):
     FILES["/vehicles/" + car] = ("vehicles/" + car, "image/png" if car.endswith(".png") else "image/webp")
-TRIP_ROUTE = re.compile(r"/api/trips/([A-Za-z0-9_-]{24})(?:/(event|decision|charge|charge-preview))?")
+TRIP_ROUTE = re.compile(r"/api/trips/([A-Za-z0-9_-]{24})(?:/(event|decision|charge|charge-preview|risk|risk-preview))?")
 SLOT = re.compile(r"[a-zA-Z0-9_-]{1,48}")
 LOG = logging.getLogger("ev")
 
@@ -128,8 +128,11 @@ class Handler(BaseHTTPRequestHandler):
             status = 201
         elif self.command == "POST" and match and match[2]:
             body = self.body()
-            result = (service.preview_charge(owner, match[1], body) if match[2] == "charge-preview"
-                      else service.change(owner, match[1], match[2], body))
+            previews = {"charge-preview": service.preview_charge, "risk-preview": service.preview_risk}
+            if match[2] in previews:
+                result = previews[match[2]](owner, match[1], body)
+            else:
+                result = service.change(owner, match[1], match[2], body)
         elif self.command == "POST" and self.path == "/api/ask":
             body = self.body()
             fields(body, ("text",), ("trip_id", "driving_mode", "revision"))

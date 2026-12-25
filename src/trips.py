@@ -8,6 +8,7 @@ from .agent.graph import AgentGraph, RequestContext, telemetry
 from .agent.safety import validate_plan
 from .highway import budget_vehicle, load_model
 from .planner import RESERVE, charge_target_for_minutes, estimate_segments, plan
+from .risk import MODES, load_scores, margin, policy, replay
 from .routes import preview
 from .trip_store import Problem, TripStore
 from .vehicles import REFERENCE, VEHICLES
@@ -28,6 +29,10 @@ class Trips:
             self.curve = load_model()
         except (OSError, ValueError, TypeError, KeyError, OverflowError):
             self.curve = None
+        try:
+            self.scores = load_scores() if self.curve else None
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            self.scores = None
         self.agent = AgentGraph(self.path.with_suffix(".graph.sqlite3"), checkpointer=checkpointer)
 
     def route_for(self, trip):
@@ -44,13 +49,15 @@ class Trips:
             # Unknown occupancy cannot support a proposed stop.
             statuses = {n["id"]: "offline" for n in route["nodes"] if n["charger_kw"] > 0}
         statuses.update(dict.fromkeys(excluded, "offline"))
-        active_overrides = trip["active"].get("charge_overrides", {}) if charge_override and trip["active"] else {}
+        overrides = trip.get("preserve_minutes", {})
+        active_overrides = (trip["active"].get("charge_overrides", {})
+                            if charge_override and trip["active"] else overrides)
         remaining_ids = {stop["id"] for stop in trip["active"]["stops"]} if trip["active"] else set()
         active_overrides = {station: minutes for station, minutes in active_overrides.items()
                             if station in remaining_ids and station not in excluded}
         return plan(route, soc=trip["soc"], start_id=trip["checkpoint"],
                     weather=trip["weather"], statuses=statuses, traffic=trip["traffic"],
-                    vehicle=self.vehicle_for(trip),
+                      vehicle=self.vehicle_for(trip), budget_bp=margin(trip.get("risk")),
                     charge_override=charge_override, charge_overrides=active_overrides)
 
     def charge_option(self, trip, body, excluded=()):
@@ -81,7 +88,8 @@ class Trips:
                      charge_target_for_minutes(round(arrival * 10), minutes, station["charger_kw"], vehicle) / 10)
         start_index = route["nodes"].index(station)
         remaining_nodes = route["nodes"][start_index:]
-        energies, _ = estimate_segments(remaining_nodes, trip["weather"], trip["traffic"], vehicle)
+        energies, _ = estimate_segments(remaining_nodes, trip["weather"], trip["traffic"], vehicle,
+                                        margin(trip.get("risk")))
         remaining_km = remaining_nodes[-1]["km"] - remaining_nodes[0]["km"]
         km_per_soc_point = remaining_km * 10 / energies[-1]
         active = trip["active"]
@@ -121,6 +129,63 @@ class Trips:
 
     def preview_charge(self, owner, trip_id, body):
         return self.review_charge(self.get(owner, trip_id), body)
+
+    def _risk_scores(self, trip):
+        if trip["state"] != "active":
+            raise Problem(409, "Chỉ so sánh lịch khi hành trình đang hoạt động.")
+        if "risk" in trip:
+            margin(trip["risk"])
+            return trip["risk"]["scores"]
+        highway = trip.get("highway")
+        if not self.scores or (highway and (not self.curve or highway["version"] != self.curve.version)):
+            raise Problem(503, "Chưa có dữ liệu sai số phù hợp. Lịch đang dùng vẫn được giữ.")
+        return self.scores
+
+    def _risk_option(self, trip, snapshot):
+        mode = snapshot["mode"]
+        selected = mode == trip.get("risk", {}).get("mode", "fast")
+        if selected:
+            candidate = trip["active"]
+        else:
+            scenario = dict(trip, risk=snapshot, preserve_minutes=trip["active"].get("charge_overrides", {}))
+            candidate = self.plan_for(scenario)
+        item = dict(mode=mode, selected=selected, available=bool(candidate), budget_bp=margin(snapshot))
+        if candidate:
+            stress = replay(self.route_for(trip), self.vehicle_for(trip), trip["soc"], trip["weather"],
+                            trip["traffic"], candidate, snapshot["scores"])
+            item.update(total_min=candidate["total_min"], delta_min=round(
+                        candidate["total_min"] - trip["active"]["total_min"], 1),
+                        stops=[dict(id=s["id"], minutes=s["charge_min"]) for s in candidate["stops"]],
+                        replay=stress)
+        return item, candidate
+
+    def compare_risk(self, trip):
+        scores = self._risk_scores(trip)
+        snapshots = [policy(mode, scores) for mode in MODES]
+        return dict(revision=trip["revision"], version=snapshots[0]["version"],
+                    options=[self._risk_option(trip, snap)[0] for snap in snapshots])
+
+    def preview_risk(self, owner, trip_id, body):
+        fields(body, ("revision",))
+        trip = self.get(owner, trip_id)
+        self.require_revision(trip, body["revision"])
+        return self.compare_risk(trip)
+
+    def stage_risk(self, trip, body):
+        if type(body["mode"]) is not str or body["mode"] not in MODES or type(body["version"]) is not str:
+            raise Problem(400, "Lựa chọn dự phòng chưa đúng.")
+        scores = self._risk_scores(trip)
+        snapshot = policy(body["mode"], scores)
+        if body["version"] != snapshot["version"]:
+            raise Problem(409, "Dữ liệu sai số đã thay đổi. Hãy so sánh lại.")
+        item, candidate = self._risk_option(trip, snapshot)
+        if item["selected"]:
+            raise Problem(409, "Đang sử dụng lựa chọn này.")
+        if not candidate:
+            raise Problem(422, "Không đủ pin cho mức dự phòng này. Lịch cũ vẫn được giữ.")
+        trip.update(previous_plan=trip["active"], proposed_risk=snapshot, active=None,
+                    proposal=candidate, state="pending",
+                    message="Kiểm tra mức dự phòng và lịch sạc trước khi duyệt.")
 
     def review_charge(self, trip, body):
         initial = None
@@ -244,6 +309,8 @@ class Trips:
     def change(self, owner, trip_id, action, body):
         if action == "charge":
             fields(body, ("revision", "station_id", "minutes"))
+        elif action == "risk":
+            fields(body, ("revision", "mode", "version"))
         elif action == "decision":
             fields(body, ("revision", "accept"))
             return self._claim_decision(owner, trip_id, body["revision"], body["accept"])
@@ -256,6 +323,8 @@ class Trips:
             self.require_revision(trip, body["revision"])
             if action == "charge":
                 self.charge(trip, body)
+            elif action == "risk":
+                self.stage_risk(trip, body)
             else:
                 self.event(trip, body["kind"])
             trip["revision"] += 1
@@ -273,8 +342,9 @@ class Trips:
     def approval_fingerprint(trip):
         data = {key: trip.get(key) for key in ("revision", "checkpoint", "soc", "weather", "statuses",
                                                "traffic", "feed_available", "proposal", "previous_plan")}
-        if "highway" in trip:
-            data["highway"] = trip["highway"]
+        for key in ("highway", "risk", "proposed_risk"):
+            if key in trip:
+                data[key] = trip[key]
         return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     def _stage_approval(self, db, trip, incident=None, existing=None):
@@ -308,7 +378,8 @@ class Trips:
                 raise Problem(409, "Hiện chưa có phương án chờ duyệt.")
             job = self.store.approval(db, trip_id, revision)
             if job is None or not self.agent.snapshot(job[0]).values:
-                if validate_plan(self.route_for(trip), self.vehicle_for(trip), trip, trip["proposal"]):
+                proposed = dict(trip, risk=trip.get("proposed_risk", trip.get("risk")))
+                if validate_plan(self.route_for(trip), self.vehicle_for(trip), proposed, trip["proposal"]):
                     raise Problem(409, "Phương án đã lưu cần được tính lại trước khi duyệt.")
                 self._stage_approval(db, trip, existing=job)
                 job = self.store.approval(db, trip_id, revision)
@@ -328,9 +399,11 @@ class Trips:
                 raise Problem(409, "Phương án đã thay đổi. Hãy tải lại hành trình.")
             accept = bool(decision)
             chosen = trip.get("proposal") if accept else trip.get("previous_plan")
-            if chosen and validate_plan(self.route_for(trip), self.vehicle_for(trip), trip, chosen):
+            check = dict(trip, risk=trip["proposed_risk"]) if accept and "proposed_risk" in trip else trip
+            if chosen and validate_plan(self.route_for(trip), self.vehicle_for(trip), check, chosen):
                 trip.update(active=None, proposal=None, state="blocked", message="Lịch sạc cần được tính lại để giữ đủ pin.")
                 trip.pop("previous_plan", None)
+                trip.pop("proposed_risk", None)
             else:
                 if not self.agent.snapshot(thread).values:
                     self._stage_approval(db, trip, existing=(thread, fingerprint, decision))
@@ -354,6 +427,9 @@ class Trips:
         if trip["state"] != "pending":
             raise Problem(409, "Hiện chưa có phương án chờ duyệt.")
         previous = trip.pop("previous_plan", None)
+        proposed = trip.pop("proposed_risk", None)
+        if accept and proposed:
+            trip["risk"] = proposed
         trip["active"] = trip["proposal"] if accept else previous
         trip["proposal"] = None
         trip["state"] = "active" if trip["active"] else "blocked"
@@ -391,10 +467,12 @@ class Trips:
             trip["feed_available"] = False
         # An incident supersedes the trial and the saved plan under the same revision lock.
         trip.pop("previous_plan", None)
+        trip.pop("proposed_risk", None)
         result = self.plan_for(trip, incident=kind)
         trip.update(active=None, state="pending" if result else "blocked", proposal=result)
         prefix = "Mất kết nối trụ sạc. " if kind == "outage" else ""
         trip["message"] = prefix + ("Có phương án mới, hãy duyệt để đi tiếp." if result else
+                                    "Chưa giữ được 10% pin theo mức dự phòng đã chọn." if trip.get("risk") else
                                     "Chưa đủ dự phòng 10% cho hành trình này.")
 
     @staticmethod
