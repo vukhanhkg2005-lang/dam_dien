@@ -89,7 +89,7 @@
       <div id="charge-estimate" class="charge-estimate" role="status"></div>
       <button id="charge-apply" class="primary" type="button" disabled>Xem phương án mới</button>
     </section>
-    <div id="review" class="review" hidden>
+    <div id="review" class="review" tabindex="-1" hidden>
       <strong>Duyệt thay đổi lộ trình</strong>
       <div id="review-detail" class="review-detail"></div>
       <div class="actions"><button type="button" class="primary" id="accept">Dùng phương án mới</button><button type="button" class="quiet" id="reject">Dừng hành trình</button></div>
@@ -108,9 +108,14 @@
     </details>
   </section>
   <section class="surface assistant-box" aria-labelledby="ask-title">
-    <div><p class="eyebrow">TRỢ LÝ HÀNH TRÌNH</p><h2 id="ask-title">Bạn cần biết gì?</h2></div>
-    <form id="ask"><label class="sr-only" for="question">Câu hỏi về hành trình</label><input type="text" id="question" maxlength="240" placeholder="Ví dụ: Khi đến trạm còn bao nhiêu pin?" required><button class="quiet" type="submit">Hỏi trợ lý</button></form>
-    <p id="answer" class="answer" role="status" hidden></p>
+    <div class="chat-heading"><p class="eyebrow">TRỢ LÝ HÀNH TRÌNH</p><h2 id="ask-title">Bạn cần biết gì?</h2></div>
+    <div id="suggestions" aria-label="Câu hỏi gợi ý" role="group" hidden></div>
+    <div id="dialogue" role="log" aria-label="Trao đổi về hành trình" aria-live="polite" hidden></div>
+    <div id="chat-draft" hidden>
+      <div><strong id="draft-title"></strong><p id="draft-detail"></p></div>
+      <button class="primary" id="chat-review" type="button">Xem và duyệt</button>
+    </div>
+    <form id="ask" autocomplete="off"><label class="sr-only" for="question">Câu hỏi về hành trình</label><input type="text" id="question" maxlength="240" placeholder="Khi đến trạm còn bao nhiêu pin?" required><button class="quiet" type="submit">Hỏi trợ lý</button></form>
   </section>
   <footer><span class="brand footer-brand" role="img" aria-label="Dặm điện">
       <svg class="brand-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">

@@ -15,6 +15,7 @@ let nodes = new Map();
 let regions = [], vehicles = [], places = null;
 let previewVersion = 0, previewTimer, displayedRoute = "";
 let chargePreviewVersion = 0, chargePreviewTimer, chargeEstimate = null;
+let chatDraft = null;
 
 function configuration() {
   return {origin: byId("origin").value, destination: byId("destination").value,
@@ -133,7 +134,10 @@ function controls() {
   byId("refresh").disabled = busy;
   byId("accept").disabled = busy || disconnected || !trip?.proposal?.safe;
   byId("reject").disabled = busy || disconnected;
-  byId("ask").querySelector("button").disabled = busy || !corridor;
+  for (const button of document.querySelectorAll("#ask button, #suggestions button")) {
+    button.disabled = busy || !corridor || disconnected;
+  }
+  byId("chat-review").disabled = busy || disconnected || !draftIsCurrent();
   byId("charge-stop").disabled = busy || disconnected;
   byId("charge-minutes").disabled = busy || disconnected;
   byId("charge-apply").disabled = busy || disconnected || !chargeEstimate?.safe;
@@ -298,10 +302,10 @@ function renderChargeTuner() {
 function showTrip(next) {
   setConnection(true);
   if (!trip || trip.id !== next.id || trip.revision !== next.revision) {
-    byId("answer").hidden = true;
-    byId("answer").textContent = "";
+    clearConversation();
   }
   trip = next;
+  suggestQuestions();
   remember(next.id);
   const plan = activePlan();
   const pending = next.state === "pending";
@@ -385,7 +389,6 @@ byId("setup").addEventListener("submit", e => {
   e.preventDefault();
   act(async () => {
     const next = await request("/api/trips", configuration());
-    byId("answer").hidden = true;
     showTrip(next);
     scrollToTrip();
   });
@@ -415,6 +418,73 @@ for (const decision of ["accept", "reject"]) {
     scrollToTrip();
   }));
 }
+function draftIsCurrent() {
+  return !focused && trip?.state === "active" && chatDraft?.id === trip.id &&
+    chatDraft.edit.revision === trip.revision;
+}
+
+function renderDraft(review) {
+  chatDraft = review && trip ? {id: trip.id, edit: review.edit} : null;
+  byId("chat-draft").hidden = !draftIsCurrent();
+  if (!draftIsCurrent()) return;
+  byId("draft-title").textContent = "Sạc " + review.edit.minutes + " phút tại " + review.station;
+  byId("draft-detail").textContent = "Đến " + review.next + " còn " + format(review.next_soc) +
+    "% pin · Còn " + format(review.total_min) + " phút đến đích. Chưa đổi lịch.";
+}
+
+function clearConversation() {
+  byId("dialogue").replaceChildren();
+  byId("dialogue").hidden = true;
+  renderDraft(null);
+}
+
+function suggestQuestions() {
+  const list = byId("suggestions");
+  list.replaceChildren();
+  list.hidden = focused || trip?.state !== "active";
+  if (list.hidden) return;
+  const stops = trip.active.stops.length;
+  const prompts = ["Đến đích còn bao nhiêu pin?"];
+  if (stops) prompts.push("Tổng thời gian sạc?", "Lúc sạc ăn gì?");
+  if (stops > 1) prompts.push("So sánh sạc 10 và 25 phút");
+  if (!stops) prompts.push(trip.weather === "rain" ? "Nếu trời khô thì sao?" : "Nếu trời mưa thì sao?");
+  for (const prompt of prompts) {
+    const button = element("button", prompt, "quiet");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      byId("question").value = prompt;
+      byId("ask").requestSubmit();
+    });
+    list.append(button);
+  }
+}
+
+function displayTurn(text, result) {
+  const log = byId("dialogue");
+  if (focused) clearConversation();
+  const turn = element("div", undefined, "chat-turn");
+  if (!focused) turn.append(element("p", text, "chat-question"));
+  byId("answer")?.removeAttribute("id");
+  const answer = element("p", result.answer, "answer");
+  answer.id = "answer";
+  turn.append(answer);
+  log.hidden = false;
+  log.append(turn);
+  while (log.childElementCount > 6) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+  renderDraft(result.review);
+  byId("ask").scrollIntoView({block: "nearest"});
+}
+
+byId("chat-review").addEventListener("click", () => act(async () => {
+  if (!draftIsCurrent() || disconnected) return;
+  showTrip(await request(tripPath(chatDraft.id) + "/charge", chatDraft.edit));
+  if (trip.state === "pending") {
+    byId("review").scrollIntoView({block: "center"});
+    byId("review").focus({preventScroll: true});
+  } else scrollToTrip();
+}));
+
 function syncDrivingMode() {
   document.body.classList.toggle("drive", focused);
   byId("focus-toggle").setAttribute("aria-pressed", String(focused));
@@ -426,19 +496,29 @@ syncDrivingMode();
 byId("focus-toggle").addEventListener("click", () => {
   focused = !focused;
   try { sessionStorage.setItem(drivingModeKey, focused ? "on" : "off"); } catch {}
-  byId("answer").hidden = true;
+  clearConversation();
+  suggestQuestions();
   syncDrivingMode();
+  controls();
 });
 byId("ask").addEventListener("submit", e => {
   e.preventDefault();
   const text = byId("question").value.trim();
-  if (!text) return;
+  if (!text || disconnected) return;
   act(async () => {
     const body = { text, driving_mode: focused };
-    if (trip) body.trip_id = trip.id;
-    const result = await request("/api/ask", body);
-    byId("answer").hidden = body.driving_mode !== focused;
-    byId("answer").textContent = result.answer;
+    if (trip) Object.assign(body, {trip_id: trip.id, revision: trip.revision});
+    renderDraft(null);
+    const submit = byId("ask").querySelector("button");
+    submit.textContent = "Đang tính…";
+    try {
+      const result = await request("/api/ask", body);
+      if (body.driving_mode !== focused) return;
+      if (byId("question").value.trim() === text) byId("question").value = "";
+      displayTurn(text, result);
+    } finally {
+      submit.textContent = "Hỏi trợ lý";
+    }
   });
 });
 
