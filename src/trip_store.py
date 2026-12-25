@@ -45,6 +45,7 @@ class TripStore:
     @staticmethod
     def save(db, owner, trip):
         db.execute("UPDATE trips SET body=? WHERE id=? AND owner=?", (json.dumps(trip), trip["id"], owner))
+        db.execute("UPDATE trip_dialogue SET history='[]' WHERE trip_id=?", (trip["id"],))
 
     @staticmethod
     def approval(db, trip_id, revision):
@@ -56,9 +57,13 @@ class TripStore:
         row = db.execute("SELECT driving_mode, history FROM trip_dialogue WHERE trip_id=?", (trip_id,)).fetchone()
         return (bool(row[0]), json.loads(row[1])) if row else (False, [])
 
-    def remember_intent(self, trip_id, driving_mode, turn):
+    def remember_turn(self, owner, trip, previous, driving_mode, turn):
+        trip_id = trip["id"]
         with self.connect(write=True) as db:
+            current = self.read(db, owner, trip_id)
             _, history = self.dialogue(db, trip_id)
+            if current["revision"] != trip["revision"] or history != previous:
+                raise Problem(409, "Hành trình hoặc hội thoại vừa thay đổi. Hãy hỏi lại.")
             db.execute("""
                 INSERT INTO trip_dialogue VALUES (?, ?, ?)
                 ON CONFLICT(trip_id) DO UPDATE SET driving_mode=excluded.driving_mode, history=excluded.history

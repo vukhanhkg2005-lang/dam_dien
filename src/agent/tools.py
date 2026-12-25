@@ -9,6 +9,7 @@ from ..planner import station_feed
 from ..vehicles import VEHICLES
 
 TripRuntime = ToolRuntime[Any, dict]
+ChargeMinutes = Annotated[int, Field(strict=True, ge=5, le=120)]
 
 
 def reply(answer, short=None, **facts):
@@ -111,7 +112,7 @@ def predict_energy(vehicle_id: str | None, soc: Annotated[float | None, Field(ge
 
 @tool
 def search_nearby_places(station_id: str, category: Literal["food", "rest", "play", "cafe", "all"],
-                         runtime: TripRuntime) -> dict:
+                         minutes: ChargeMinutes | None, runtime: TripRuntime) -> dict:
     """Select a visit that fits both walks and the scheduled charging window."""
     context = runtime.context
     stop = scheduled_stop(context.trip["active"], station_id)
@@ -119,6 +120,12 @@ def search_nearby_places(station_id: str, category: Literal["food", "rest", "pla
         return reply("Điểm này không nằm trong lịch sạc còn lại.")
     node = route_node(context, station_id)
     window = stop["charge_min"]
+    if minutes is not None:
+        if stop == context.trip["active"]["stops"][-1]:
+            return reply("Chỉ có thể chỉnh thời gian ở các lần sạc trước trạm cuối.")
+        if not charge_trial(context, station_id, minutes)["safe"]:
+            return reply("Lịch sạc thử chưa đủ dự phòng 10%. Hãy chọn thời lượng sạc khác.")
+        window = minutes
     candidates = []
     for place in node["amenities"]:
         duration = 2 * place["walk_min"] + place["visit_min"]
@@ -135,4 +142,52 @@ def search_nearby_places(station_id: str, category: Literal["food", "rest", "pla
                  f'Ghé {name}. Cả đi và về dự kiến {duration:g} phút.')
 
 
-READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy, search_nearby_places)
+def charge_trial(context, station_id, minutes):
+    return context.review_charge(context.trip, {
+        "revision": context.trip["revision"], "station_id": station_id, "minutes": minutes,
+    })
+
+
+@tool
+def simulate_charge(station_id: str, minutes: ChargeMinutes, include_range: bool, runtime: TripRuntime) -> dict:
+    """Preview a non-final charging duration using the same safety graph as the slider."""
+    context = runtime.context
+    option = charge_trial(context, station_id, minutes)
+    if not option["safe"]:
+        return reply("Chưa có phương án giữ đủ 10% pin. Hãy thử sạc lâu hơn.")
+    onward = option["next_point"]
+    previous = option["previous_next"]
+    old_name = station_name(previous)
+    new_name = station_name(onward)
+    reason = "" if option["previous_next_reachable"] else f"Đi thẳng tới {old_name} sẽ dưới 10%. "
+    if include_range:
+        return reply(f'Sạc {minutes} phút thêm khoảng {option["gain_km"]:g} km. '
+                     f'Tầm đi tới mức 10% pin là {option["range_km"]:g} km. {reason}',
+                     f'Sạc {minutes} phút. Dự kiến đi được {option["range_km"]:g} km trước khi còn 10% pin.')
+    summary = (f'Sạc {minutes} phút, rời trạm với {option["departure_soc"]:g}% pin. '
+               f'{reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.')
+    short = f'Mô phỏng {minutes} phút. {reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.'
+    return reply(summary, short)
+
+
+@tool
+def compare_routes(station_id: str, first: ChargeMinutes, second: ChargeMinutes, runtime: TripRuntime) -> dict:
+    """Compare two validated trials by elapsed journey time, including any new stops."""
+    options = [charge_trial(runtime.context, station_id, duration) for duration in (first, second)]
+    valid = [option for option in options if option["safe"]]
+    if not valid:
+        return reply("Cả hai phương án đều thiếu dự phòng 10%. Hãy tăng thời gian sạc.")
+    if len(valid) == 1:
+        return reply(f'Chỉ phương án sạc {valid[0]["minutes"]} phút giữ đủ 10% pin.')
+    best, other = sorted(valid, key=lambda option: option["proposed_total_min"])
+    difference = round(other["proposed_total_min"] - best["proposed_total_min"], 1)
+    duration = best["proposed_total_min"]
+    if not difference:
+        return reply(f"Sạc {first} hay {second} phút đều mất {duration:g} phút cả chuyến. Bạn muốn chọn mức nào?")
+    return reply(f'Sạc {best["minutes"]} phút thay vì {other["minutes"]} phút giúp đến đích sớm hơn '
+                 f'{difference:g} phút. Tổng thời gian còn lại {duration:g} phút.',
+                 f'Sạc {best["minutes"]} phút giúp đến đích sớm hơn {difference:g} phút.')
+
+
+READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy,
+              search_nearby_places, simulate_charge, compare_routes)
