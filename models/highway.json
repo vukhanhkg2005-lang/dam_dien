@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "features": [
+    "speed_squared",
+    "cold_below_20",
+    "heat_above_25"
+  ],
+  "weights": [
+    7.433625003,
+    3.200034265,
+    0.359941333
+  ],
+  "intercept": 6.257831445,
+  "anchors": {
+    "vf8": 26.55,
+    "vf9": 26.55
+  },
+  "sources": {
+    "windows.csv": "2aa8b3e9607a62ae99952d459ebb70af72b8318c12f01c683bd4dd4adeba1ba6",
+    "bev.csv": "72911e54eb25480ed137fa35a1a9ffcc7a65e1cfd17b9a2c588d1a7c2e821ec4"
+  }
+}
