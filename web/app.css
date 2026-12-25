@@ -178,3 +178,19 @@ body.drive .chat-heading{display:none}
 body.drive .chat-turn p{max-width:100%}
 @media(max-width:780px){#suggestions{justify-content:flex-start}.chat-turn p{max-width:94%}}
 @media(max-width:500px){#ask button,#chat-review{width:100%}#suggestions button{font-size:.8rem}}
+.motorway{padding:14px;border-radius:13px;background:linear-gradient(145deg,#1c2724,#13191b 75%);border:1px solid #354b42;margin:16px 0 0;font-variant-numeric:tabular-nums}
+.motorway-head,.forecast-values,.motorway-controls div>label{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;justify-content:space-between}
+.motorway h3{font-size:1rem;margin:0;letter-spacing:-.02em}
+#motorway-km,#speed-label,.forecast-values strong{color:#b8e4a3}
+.motorway-controls{display:grid;grid-template-columns:minmax(0,1fr) 5.7rem;gap:16px;margin:15px 0}
+.settings .motorway-controls label{font-size:.84rem}
+.settings #outside-temp{display:block;width:100%;margin:5px 0 0;padding:6px;min-height:38px;font-size:.86rem}
+.settings #speed{accent-color:#b5dc9c;margin-top:12px}
+#forecast{border-top:1px solid #37483f;padding-top:9px}
+.forecast-values{font-size:.9rem;color:#e6eddf}
+.forecast-values strong{font-size:1.44rem;letter-spacing:-.03em}
+#forecast p,#motorway-km,#ml-warning{font-size:.82rem;line-height:1.4}
+#express-rate{color:#d6dbd9;margin-top:3px}
+#express-delta{color:#b2bdb9;margin-top:4px}
+#ml-warning{color:var(--accent)}
+@media(max-width:380px){.motorway-controls{gap:10px;grid-template-columns:minmax(0,1fr) 5.2rem}}

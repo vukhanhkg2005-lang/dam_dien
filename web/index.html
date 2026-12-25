@@ -66,10 +66,28 @@
           <label><input type="radio" name="weather" value="dry" checked><span>Trời khô</span></label>
           <label><input type="radio" name="weather" value="rain"><span>Trời mưa</span></label>
         </div></fieldset>
+        <section class="motorway" id="motorway" aria-labelledby="motorway-title" hidden>
+          <div class="motorway-head"><h3 id="motorway-title">Mô phỏng cao tốc</h3><span id="motorway-km"></span></div>
+          <div class="motorway-controls">
+            <div><label for="speed">Tốc độ <output id="speed-label" for="speed">100 km/h</output></label>
+              <input type="range" id="speed" min="80" max="120" step="1" value="100">
+              <div class="range-ends"><span>80</span><span id="speed-limit">120</span></div>
+            </div>
+            <label for="outside-temp">Nhiệt độ<select id="outside-temp"></select></label>
+          </div>
+          <div id="forecast" role="status">
+            <div class="forecast-values"><strong id="express-energy"></strong><span id="express-battery"></span></div>
+            <p id="express-rate"></p>
+            <p id="express-delta"></p>
+          </div>
+        </section>
+        <p id="ml-warning" role="status" hidden></p>
         <div class="range-preview" role="status"><span>Tầm đi ước tính trước khi còn 10% pin</span><strong id="range-estimate">—</strong><small id="range-basis"></small></div>
-        <details class="highway-note"><summary>Dữ liệu tiêu hao cao tốc</summary>
-          <p>Trong chu trình thử Canada 2024, VF 8 Eco dùng 26,4 kWh/100 km ở đô thị và 29,5 trên cao tốc. VF 9 Eco tương ứng 26,6 và 29,5.</p>
-          <p>Với VF 5 và VF 6, PoC giả định đoạn cao tốc tốn thêm 15%. Tầm đi dùng mức tiêu hao trung bình của tuyến đã chọn, gồm dốc, thời tiết và biên tiêu hao 8%.</p>
+        <details class="highway-note"><summary>Cách tính dự báo và dự phòng</summary>
+          <p>Dự báo thử nghiệm dùng dữ liệu chạy BMW i3 để ước tính ảnh hưởng của tốc độ và nhiệt độ lên từng hồ sơ xe. Chưa kiểm chứng trên xe VinFast ở Việt Nam. Mốc so sánh là 100 km/h ở 25 °C.</p>
+          <p>Ước tính trên cao tốc chỉ gồm phần đường cao tốc và hệ số mưa. Kế hoạch cả tuyến lấy mức cao hơn giữa dự báo và hồ sơ gốc, cộng dốc và biên tiêu hao 8%. Thời gian lái vẫn theo dữ liệu đường.</p>
+          <p>Tốc độ dùng để mô phỏng. Khi lái xe, hãy tuân thủ biển báo thực tế.</p>
+          <a href="https://doi.org/10.21227/6jr9-5235" target="_blank" rel="noreferrer">Dữ liệu chạy thực</a> ·
           <a href="https://natural-resources.canada.ca/sites/nrcan/files/oee/pdf/2024%20Fuel%20Consumption%20Guide.pdf" target="_blank" rel="noreferrer">Fuel Consumption Guide 2024</a></details>
         <button class="primary full" type="submit" id="create" disabled>Lập kế hoạch sạc</button>
       </form>

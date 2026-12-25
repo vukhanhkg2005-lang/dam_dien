@@ -16,11 +16,53 @@ let regions = [], vehicles = [], places = null;
 let previewVersion = 0, previewTimer, displayedRoute = "";
 let chargePreviewVersion = 0, chargePreviewTimer, chargeEstimate = null;
 let chatDraft = null;
+let modelEnabled = true;
+let previewReady = false;
+for (let temp = 5; temp <= 32; temp++) {
+  byId("outside-temp").add(new Option(temp + " °C", String(temp), temp === 25, temp === 25));
+}
 
 function configuration() {
-  return {origin: byId("origin").value, destination: byId("destination").value,
+  const config = {origin: byId("origin").value, destination: byId("destination").value,
     vehicle_id: vehicleGarage.selected(), soc: Number(byId("soc").value),
     weather: document.querySelector('input[name="weather"]:checked').value};
+  if (modelEnabled) {
+    config.highway_kmh = Number(byId("speed").value);
+    config.ambient_c = Number(byId("outside-temp").value);
+  }
+  return config;
+}
+
+function syncSpeed() {
+  const slider = byId("speed");
+  slider.max = vehicleGarage.selected() === "vf3" ? "100" : "120";
+  slider.value = String(Math.min(Number(slider.value), Number(slider.max)));
+  byId("speed-limit").textContent = slider.max;
+  byId("speed-label").value = slider.value + " km/h";
+  slider.setAttribute("aria-valuetext", byId("speed-label").value);
+}
+
+function renderForecast(next) {
+  const item = next.highway;
+  byId("motorway").hidden = !item;
+  const warning = byId("ml-warning");
+  warning.hidden = !!item;
+  if (!item) {
+    warning.textContent = next.highway_km > 0 ? "Chưa có mô hình hợp lệ. Đang dùng mức tiêu hao gốc." :
+      "Tuyến đã chọn không có đoạn cao tốc trong dữ liệu bản đồ.";
+    return;
+  }
+  byId("motorway-km").textContent = format(item.km) + " km";
+  byId("express-energy").textContent = "≈ " + format(item.kwh) + " kWh";
+  byId("express-battery").textContent = format(item.battery_pct) + "% dung lượng pin";
+  byId("express-rate").textContent = format(item.rate) + " kWh/100 km · Chưa tính dốc";
+  const delta = item.delta_kwh;
+  const comparison = delta ? (delta > 0 ? "Tốn thêm " : "Giảm ") + format(Math.abs(delta)) +
+    " kWh so với 100 km/h ở 25 °C." : "Mức tham chiếu ở 100 km/h, 25 °C.";
+  const margin = item.budget_rate > item.rate ?
+    " Lập lịch vẫn tính " + format(item.budget_rate) + " kWh/100 km để dự phòng." : "";
+  byId("express-delta").textContent = comparison + margin;
+  byId("forecast").hidden = false;
 }
 
 function setEndpoints() {
@@ -42,16 +84,31 @@ function planForPreview() {
   if (!trip || (trip.origin || "start") !== byId("origin").value ||
       (trip.destination || "end") !== byId("destination").value ||
       (trip.vehicle_id || "reference") !== vehicleGarage.selected()) return null;
+  const form = configuration();
+  if (trip.weather !== form.weather || (trip.initial_soc ?? trip.soc) !== form.soc) return null;
+  if (corridor?.highway && ((trip.highway?.speed ?? 100) !== form.highway_kmh ||
+    (trip.highway?.temp_c ?? 25) !== form.ambient_c)) return null;
   return activePlan();
 }
 
 async function updatePreview() {
   const sequence = ++previewVersion;
+  syncSpeed();
   const form = configuration();
-  const next = await request("/api/preview", form);
+  let next;
+  try {
+    next = await request("/api/preview", form);
+  } catch (error) {
+    if (sequence !== previewVersion) return;
+    if (error.status !== 503 || !modelEnabled) throw error;
+    modelEnabled = false;
+    next = await request("/api/preview", configuration());
+  }
   if (sequence !== previewVersion) return;
   const key = form.origin + "/" + form.destination;
   corridor = next;
+  previewReady = true;
+  renderForecast(next);
   byId("route-heading").textContent = next.title;
   byId("distance").textContent = format(next.distance_km) + " km";
   byId("expressway").textContent = format(next.highway_km) + " km";
@@ -68,6 +125,10 @@ async function updatePreview() {
 
 function schedulePreview() {
   ++previewVersion;
+  syncSpeed();
+  previewReady = false;
+  controls();
+  byId("forecast").hidden = true;
   clearTimeout(previewTimer);
   byId("range-estimate").textContent = "…";
   byId("range-basis").textContent = "";
@@ -79,6 +140,8 @@ byId("origin").addEventListener("change", () => { distinctDestination(); schedul
 byId("destination").addEventListener("change", schedulePreview);
 byId("vehicle-garage").addEventListener("vehiclechange", schedulePreview);
 byId("soc").addEventListener("input", schedulePreview);
+byId("speed").addEventListener("input", schedulePreview);
+byId("outside-temp").addEventListener("change", schedulePreview);
 for (const radio of document.querySelectorAll('input[name="weather"]')) radio.addEventListener("change", schedulePreview);
 
 function remember(id) {
@@ -130,7 +193,7 @@ function hasArrived() {
 }
 
 function controls() {
-  byId("create").disabled = busy || !corridor;
+  byId("create").disabled = busy || !corridor || !previewReady;
   byId("refresh").disabled = busy;
   byId("accept").disabled = busy || disconnected || !trip?.proposal?.safe;
   byId("reject").disabled = busy || disconnected;
@@ -344,6 +407,8 @@ function showTrip(next) {
   }
   byId("simulator").hidden = !["active", "pending"].includes(next.state);
   byId("trip-profile").textContent = [place(next.origin || "start"), place(next.destination || "end")].join(" – ") + " · " + (vehicles.find(v => v.id === next.vehicle_id)?.name || "Xe tham chiếu");
+  if (next.highway) byId("trip-profile").textContent += " · Cao tốc " + next.highway.speed +
+    " km/h · " + format(next.highway.temp_c) + " °C";
   renderLegs(plan);
   renderChargeTuner();
   stationExplorer.setPlan(planForPreview());
@@ -387,6 +452,7 @@ function scrollToTrip() {
 byId("soc").addEventListener("input", e => { byId("soc-readout").value = e.target.value + "%"; });
 byId("setup").addEventListener("submit", e => {
   e.preventDefault();
+  if (!previewReady) return;
   act(async () => {
     const next = await request("/api/trips", configuration());
     showTrip(next);
@@ -445,6 +511,8 @@ function suggestQuestions() {
   if (list.hidden) return;
   const stops = trip.active.stops.length;
   const prompts = ["Đến đích còn bao nhiêu pin?"];
+  if (trip.highway) prompts.push(trip.vehicle_id === "vf3" ?
+    "So sánh 80 và 100 km/h trên cao tốc" : "So sánh 90 và 120 km/h trên cao tốc");
   if (stops) prompts.push("Tổng thời gian sạc?", "Lúc sạc ăn gì?");
   if (stops > 1) prompts.push("So sánh sạc 10 và 25 phút");
   if (!stops) prompts.push(trip.weather === "rain" ? "Nếu trời khô thì sao?" : "Nếu trời mưa thì sao?");
@@ -546,6 +614,10 @@ act(async () => {
         byId("soc-readout").value = byId("soc").value + "%";
         document.querySelector('input[name="weather"][value="' + saved.weather + '"]').checked = true;
         vehicleGarage.restore(saved.vehicle_id);
+        if (saved.highway) {
+          byId("speed").value = saved.highway.speed;
+          byId("outside-temp").value = Math.round(saved.highway.temp_c);
+        }
       }
       showTrip(saved);
     }

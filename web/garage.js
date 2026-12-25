@@ -42,7 +42,7 @@
       source.href = pictures[selectedId].source;
       spec.textContent = `Pin khả dụng ${number(vehicle.battery_kwh)} kWh · Sạc nhanh trung bình 10–70% ≈ ${number(vehicle.charging_kw)} kW.`;
       const rates = document.createElement("div");
-      rates.textContent = `Mô phỏng đường thường ${number(vehicle.consumption_kwh_100km)} · cao tốc ${number(vehicle.highway_kwh_100km)} kWh/100 km.`;
+      rates.textContent = `Mức gốc đường thường ${number(vehicle.consumption_kwh_100km)} · cao tốc ${number(vehicle.highway_kwh_100km)} kWh/100 km.`;
       spec.append(rates);
     };
     select.addEventListener("change", () => {
