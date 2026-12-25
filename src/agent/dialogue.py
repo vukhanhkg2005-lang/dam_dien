@@ -7,7 +7,7 @@ from ..assistant_nlu import (BLOCKED, INCIDENT_CUES, MODELS, OUTSIDE, PERCENT, S
                              extract_place, extract_soc, phrase)
 from ..assistant_scope import normalize
 from ..vehicles import VEHICLES
-from .tools import (compare_routes, get_charge_schedule, get_station_status, get_vehicle_profile,
+from .tools import (compare_routes, estimate_highway, get_charge_schedule, get_station_status, get_vehicle_profile,
                     predict_energy, propose_replan, search_nearby_places, simulate_charge)
 
 TOTAL = phrase(r"tong|ca (?:chuyen|tuyen|hanh trinh)|tat ca|cong lai|het thay")
@@ -30,6 +30,9 @@ MINUTES = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:ph[uú]t|p|min)\b", r
 TIME_ONLY = re.compile(r"(?:(?:the|vay|con|neu|chi|thu|sac|trong|lay|doi sang) )*"
                        r"\d+ *(?:phut|p|min)(?: (?:thi sao|duoc khong|du khong|thoi|nhe))?")
 CHARGING = phrase("sac|nap dien")
+SPEED = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:km\s*/?\s*(?:h|giờ|gio)|kph)\b", re.I)
+SPEED_PAIR = re.compile(r"(?<![\d.,])(-?\d+)\s*(?:và|va|hay|với|voi|vs|so với|hoặc)\s*$", re.I)
+SPEED_ONLY = re.compile(r"(?:the |vay )?con (\d{2,3})(?: thi sao)?")
 UNKNOWN_STOP = re.compile(
     r"\b(?:sac|dung|tram sac) (?:o|tai) (?:tram )?"
     r"(?!(?:dau|day|do|nay|tram|cuoi|thu|ke|tiep)\b)\w+"
@@ -145,6 +148,37 @@ def route_energy(text, label, context, last, follow, named, vehicle):
     return {}
 
 
+def highway_question(context, text, vehicle, last):
+    previous = last.get("args", {}) if last.get("tool") == "estimate_highway" else {}
+    matches = list(SPEED.finditer(context.question))
+    speeds = [m[1] for m in matches]
+    if len(matches) == 1:
+        pair = SPEED_PAIR.search(context.question[:matches[0].start()])
+        if pair:
+            speeds.insert(0, pair[1])
+    if previous and (short := SPEED_ONLY.fullmatch(text)):
+        speeds = [short[1]]
+    if not speeds and not (phrase("cao toc").search(text) and phrase("pin|hao|kwh|ton|dien").search(text)):
+        return None
+    if len(speeds) > 2 or any(not s.isdecimal() or not 80 <= int(s) <= 120 for s in speeds):
+        return {"answer": "Hãy chọn tối đa hai tốc độ nguyên từ 80 đến 120 km/h để mô phỏng."}
+    if previous and FOLLOW_UP.search(text) and not CURRENT.search(text):
+        vehicle = vehicle or previous["vehicle_id"]
+    vehicle = vehicle or context.vehicle.id
+    if vehicle not in VEHICLES:
+        return {"answer": "Hãy chọn mẫu xe để dự báo tiêu hao cao tốc."}
+    selected = context.trip.get("highway", {}).get("speed", 100)
+    rain = context.trip["weather"] == "rain"
+    if phrase("troi mua|gap mua").search(text):
+        rain = True
+    elif phrase("troi kho|het mua").search(text):
+        rain = False
+    elif previous and FOLLOW_UP.search(text) and not CURRENT.search(text):
+        rain = previous["rain"]
+    return invoke_tool(estimate_highway, vehicle_id=vehicle, speed=int(speeds[0]) if speeds else selected,
+                       second=int(speeds[1]) if len(speeds) > 1 else None, rain=rain)
+
+
 def route_question(state, context):
     text = normalize(context.question)
     if BLOCKED.search(text) or OUTSIDE.search(text) or phrase("giam gia|khuyen mai|chiet khau").search(text):
@@ -158,17 +192,23 @@ def route_question(state, context):
            for pattern in (PERCENT, SOC_VALUE) for m in pattern.finditer(context.question)):
         return {"answer": "Mức pin phải nằm trong khoảng từ 0 đến 100%."}
     trip = context.trip
+    history = state.get("conversation_history", [])
+    last = history[-1] if history else {}
+    times = charge_times(context.question)
+    if times and SPEED.search(context.question):
+        return {"answer": "Hãy chọn tốc độ trong thiết lập chuyến trước khi thử thời lượng sạc."}
+    if trip and trip["state"] == "active" and not times:
+        highway = highway_question(context, text, vehicle, last)
+        if highway:
+            return highway
     if PROFILE.search(text) and (vehicle or trip and trip["state"] == "active"):
         return invoke_tool(get_vehicle_profile, vehicle_id=vehicle or context.vehicle.id)
     if not trip or trip["state"] != "active":
         return {}
-    history = state.get("conversation_history", [])
-    last = history[-1] if history else {}
     previous = last.get("args", {})
     previous_minutes = last.get("window", previous.get("minutes"))
     current = CURRENT.search(text)
     follow = bool(FOLLOW_UP.search(text) and not current)
-    times = charge_times(context.question)
     location_text = text
     charging = CHARGING.search(text)
     if times and charging:

@@ -140,7 +140,7 @@ class Trips:
                               else "Phương án không đạt kiểm tra an toàn.")
 
     def context(self, trip=None, **options):
-        return RequestContext(trip=trip, route=self.route_for(trip) if trip else None,
+        return RequestContext(trip=trip, route=self.route_for(trip) if trip else None, curve=self.curve,
                               vehicle=self.vehicle_for(trip) if trip else None, **options)
 
     def plan_for(self, trip, *, incident=None):

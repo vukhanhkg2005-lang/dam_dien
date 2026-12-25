@@ -16,6 +16,7 @@ from langsmith import tracing_context
 
 from ..assistant_nlu import extract
 from ..assistant_scope import normalize, question_cues
+from ..highway import Curve
 from ..intent import HOLD, render_answer
 from ..vehicles import Vehicle
 from .dialogue import invoke_tool, route_question
@@ -64,6 +65,7 @@ class RequestContext:
     trip: dict | None = None
     route: dict | None = None
     vehicle: Vehicle | None = None
+    curve: Curve | None = None
     calculate: Callable[[tuple[str, ...]], tuple[dict | None, dict | None]] | None = None
     question: str = ""
     remote: Callable | None = None

@@ -243,5 +243,39 @@ def propose_replan(incident: Literal["full", "offline", "drain", "traffic", "out
     return reply(f'{summary} Còn {plan["total_min"]:g} phút đến đích. Lịch hiện tại vẫn được giữ.', summary)
 
 
-READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy,
+@tool
+def estimate_highway(vehicle_id: str, speed: int, second: int | None, rain: bool, runtime: TripRuntime) -> dict:
+    """Estimate only the remaining highway kilometres, optionally comparing two speeds."""
+    context = runtime.context
+    trip = context.trip
+    nodes = context.route["nodes"]
+    start = next(i for i, node in enumerate(nodes) if node["id"] == trip["checkpoint"])
+    km = sum(node.get("highway_km", 0) for node in nodes[start + 1:])
+    if not km:
+        return reply("Chặng còn lại không có đoạn cao tốc trong dữ liệu bản đồ.")
+    saved = trip.get("highway", {})
+    if not context.curve or saved.get("version", context.curve.version) != context.curve.version:
+        return reply("Mô hình cao tốc chưa sẵn sàng cho chuyến này. Lịch đã duyệt vẫn được giữ.")
+    vehicle = VEHICLES[vehicle_id]
+    temp = saved.get("temp_c", 25)
+    try:
+        first = context.curve.forecast(vehicle, km, speed, temp, rain)
+        other = context.curve.forecast(vehicle, km, second, temp, rain) if second is not None else None
+    except ValueError as error:
+        return reply(str(error))
+    label = vehicle_id.upper()
+    if other:
+        diff = abs(round(other["kwh"] - first["kwh"], 2))
+        summary = (f'{speed} km/h tốn {first["kwh"]:g} kWh, {second} km/h tốn {other["kwh"]:g} kWh. '
+                   f'Chênh {diff:g} kWh.')
+        return reply(f'Mô phỏng {label} trên {km:.1f} km cao tốc. {summary}',
+                     f'Mô phỏng cao tốc. {summary}')
+    condition = "mưa" if rain else "khô"
+    return reply(f'Mô phỏng {label}, {speed} km/h, {temp:g} °C, trời {condition}. '
+                 f'{km:.1f} km cao tốc còn lại tốn khoảng {first["kwh"]:g} kWh '
+                 f'({first["battery_pct"]:g}% pin), chưa tính dốc và biên dự phòng.',
+                 f'Mô phỏng {speed} km/h, {km:.1f} km cao tốc tốn khoảng {first["battery_pct"]:g}% pin, chưa tính dốc.')
+
+
+READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy, estimate_highway,
               search_nearby_places, simulate_charge, compare_routes, propose_replan)

@@ -24,6 +24,39 @@ class HighwayTripTest(unittest.TestCase):
         self.service = Trips(self.db, self.routes)
         self.body = dict(origin="start", destination="end", vehicle_id="vf5", soc=58, weather="dry")
 
+    def test_highway_chat_reuses_speed_and_never_edits_the_trip(self):
+        service = self.service
+        trip = service.create("owner", dict(self.body, highway_kmh=90))
+        def ask(text, driving=False):
+            return service.ask("owner", trip["id"], text, driving, None)
+        self.assertIn("13.29 kWh", ask("Đoạn cao tốc tiêu hao bao nhiêu kWh?"))
+        self.assertIn("49.3%", ask("Vậy chạy 120 km/h thì sao?"))
+        self.assertIn("16.51 kWh", ask("Thế còn 110?"))
+        compare = ask("So sánh 90 và 120 km/h trên cao tốc")
+        self.assertIn("13.29", compare)
+        self.assertIn("18.36", compare)
+        self.assertIn("5.07", compare)
+        self.assertIn("80", ask("Nếu chạy 150 km/h?"))
+        self.assertIn("VF 3", ask("VF 3 đi 120 km/h được không?"))
+        short = ask("Cao tốc 100 km/h hao bao nhiêu pin?", True)
+        self.assertLessEqual(len(short.split()), 24)
+        self.assertIn("39.8%", short)
+        self.assertEqual(service.get("owner", trip["id"]), trip)
+        two_stops = service.create("owner", dict(self.body, soc=25, highway_kmh=90))
+        mixed = service.chat("owner", two_stops["id"], "Nếu đi 120 km/h và sạc 10 phút?", False, None)
+        self.assertNotIn("review", mixed)
+        self.assertIn("tốc độ", mixed["answer"])
+
+    def test_highway_chat_uses_only_remaining_expressway(self):
+        service = self.service
+        trip = service.create("owner", dict(self.body, highway_kmh=100))
+        advanced = service.change("owner", trip["id"], "event", {"revision": 1, "kind": "advance"})
+        self.assertNotEqual(advanced["checkpoint"], "start")
+        answer = service.ask("owner", trip["id"], "Cao tốc còn tốn bao nhiêu pin?", False, None)
+        self.assertNotIn("85.9 km", answer)
+        no_road = service.create("owner", dict(self.body, origin="danang", destination="hoian"))
+        self.assertIn("không có", service.ask("owner", no_road["id"], "Cao tốc 100 km/h?", False, None))
+
     def test_forecast_can_only_raise_budget_on_expressway_segments(self):
         service = self.service
         base = service.preview(self.body)
