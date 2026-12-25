@@ -89,6 +89,8 @@ def predict_energy(vehicle_id: str | None, soc: Annotated[float | None, Field(ge
     vehicle = VEHICLES.get(vehicle_id) if vehicle_id else context.vehicle
     if not vehicle:
         return reply("Chưa có hồ sơ cho mẫu xe này.")
+    if vehicle.id == "vf3" and trip.get("highway", {}).get("speed", 0) > 100:
+        return reply("Hãy chọn tốc độ mô phỏng tối đa 100 km/h khi chuyển sang VF 3.")
     initial = trip["soc"] if soc is None else soc
     weather = weather or trip["weather"]
     modified = (vehicle.id, initial, weather) != (context.vehicle.id, trip["soc"], trip["weather"])

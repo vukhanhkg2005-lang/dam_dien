@@ -2,7 +2,7 @@
 import hashlib
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 MODEL = Path(__file__).resolve().parents[1] / "models" / "highway.json"
@@ -29,6 +29,31 @@ class Curve:
                 or type(temp_c) not in (float, int) or not 5 <= temp_c <= 32):
             raise ValueError("Tốc độ mô phỏng từ 80–120 km/h, nhiệt độ từ 5–32 °C.")
         return self.predict(kmh, temp_c) / self.predict(100, 25)
+
+    def forecast(self, vehicle, km, speed, temp, rain):
+        """Transfer the relative speed response only. Rain is a separate PoC assumption."""
+        factor = self.multiplier(speed, temp)
+        if vehicle.id == "vf3" and speed > 100:
+            raise ValueError("VF 3 chỉ mô phỏng tới 100 km/h.")
+        if km <= 0:
+            return None
+        base = dict(self.anchors).get(vehicle.id, vehicle.highway_kwh_100km)
+        weather_factor = 1.16 if rain else 1
+        rate = base * factor * weather_factor
+        budget = max(vehicle.highway_kwh_100km, base * factor)
+        return dict(version=self.version, km=round(km, 1), speed=speed, temp_c=temp,
+                    reference_rate=base, multiplier=factor, rate=round(rate, 2),
+                    budget_rate=round(budget * weather_factor, 2),
+                    kwh=round(rate * km / 100, 2), battery_pct=round(rate * km / vehicle.battery_kwh, 1),
+                    delta_kwh=round((rate - base * weather_factor) * km / 100, 2))
+
+
+def budget_vehicle(vehicle, forecast):
+    """Rehydrate a trip without re-running training or loading a newer curve."""
+    if not forecast:
+        return vehicle
+    rate = vehicle.highway_kwh_100km
+    return replace(vehicle, highway_kwh_100km=rate * max(1., forecast["multiplier"]))
 
 
 def load_model(path=MODEL):

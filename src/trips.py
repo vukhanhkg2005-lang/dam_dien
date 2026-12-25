@@ -6,6 +6,7 @@ import secrets
 
 from .agent.graph import AgentGraph, RequestContext, telemetry
 from .agent.safety import validate_plan
+from .highway import budget_vehicle, load_model
 from .planner import RESERVE, charge_target_for_minutes, estimate_segments, plan
 from .routes import preview
 from .trip_store import Problem, TripStore
@@ -23,6 +24,10 @@ class Trips:
         self.path = self.store.path
         self.routes = routes
         self.corridor = routes.legacy
+        try:
+            self.curve = load_model()
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            self.curve = None
         self.agent = AgentGraph(self.path.with_suffix(".graph.sqlite3"), checkpointer=checkpointer)
 
     def route_for(self, trip):
@@ -30,7 +35,7 @@ class Trips:
 
     @staticmethod
     def vehicle_for(trip):
-        return VEHICLES.get(trip.get("vehicle_id"), REFERENCE)
+        return budget_vehicle(VEHICLES.get(trip.get("vehicle_id"), REFERENCE), trip.get("highway"))
 
     def calculate(self, trip, charge_override=None, excluded=()):
         route = self.route_for(trip)
@@ -144,7 +149,7 @@ class Trips:
         return self.agent.run({"action": action, "active_incident": incident}, context)["proposed_plan"]
 
     def inputs(self, body):
-        fields(body, ("soc", "weather"), ("origin", "destination", "vehicle_id"))
+        fields(body, ("soc", "weather"), ("origin", "destination", "vehicle_id", "highway_kmh", "ambient_c"))
         soc = body["soc"]
         if type(soc) not in (float, int) or not math.isfinite(soc) or not 0 <= soc <= 100:
             raise Problem(400, "Mức pin phải từ 0 đến 100%.")
@@ -158,20 +163,38 @@ class Trips:
             route = self.routes.select(origin, dest)
         except ValueError as error:
             raise Problem(400, str(error)) from None
-        return route, VEHICLES.get(vid, REFERENCE)
+        vehicle = VEHICLES.get(vid, REFERENCE)
+        forecast = None
+        if "ambient_c" in body and "highway_kmh" not in body:
+            raise Problem(400, "Cần chọn tốc độ mô phỏng cao tốc.")
+        if "highway_kmh" in body:
+            if not self.curve:
+                raise Problem(503, "Chưa có mô hình hợp lệ. Hãy dùng mức tiêu hao mặc định.")
+            if vehicle is REFERENCE:
+                raise Problem(400, "Hãy chọn mẫu xe để mô phỏng cao tốc.")
+            km = sum(n["highway_km"] for n in route["nodes"])
+            try:
+                forecast = self.curve.forecast(vehicle, km, body["highway_kmh"],
+                                               body.get("ambient_c", 25), body["weather"] == "rain")
+            except ValueError as error:
+                raise Problem(400, str(error)) from None
+        return route, budget_vehicle(vehicle, forecast), forecast
 
     def preview(self, body):
-        route, vehicle = self.inputs(body)
-        return preview(route, vehicle, body["soc"], body["weather"])
+        route, vehicle, forecast = self.inputs(body)
+        return preview(route, vehicle, body["soc"], body["weather"]) | {
+            "ml_available": self.curve is not None, "highway": forecast}
 
     def create(self, owner, body):
-        route, vehicle = self.inputs(body)
+        route, vehicle, forecast = self.inputs(body)
         trip = dict(id=secrets.token_urlsafe(18), revision=1, checkpoint=route["nodes"][0]["id"], soc=body["soc"],
                     weather=body["weather"], statuses={}, traffic=False, feed_available=True,
                     active=None, proposal=None)
         if set(body) - {"soc", "weather"}:
             trip.update(origin=route["nodes"][0]["id"], destination=route["nodes"][-1]["id"],
                         vehicle_id=vehicle.id, initial_soc=body["soc"])
+        if forecast:
+            trip["highway"] = forecast
         result = self.plan_for(trip)
         trip.update(state="active" if result else "blocked", active=result,
                     message=result["message"] if result else "Chưa đủ dự phòng 10% cho hành trình này.")
@@ -250,6 +273,8 @@ class Trips:
     def approval_fingerprint(trip):
         data = {key: trip.get(key) for key in ("revision", "checkpoint", "soc", "weather", "statuses",
                                                "traffic", "feed_available", "proposal", "previous_plan")}
+        if "highway" in trip:
+            data["highway"] = trip["highway"]
         return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     def _stage_approval(self, db, trip, incident=None, existing=None):
