@@ -169,7 +169,9 @@ def plan_visit_node(state: AgentState, runtime: Runtime[RequestContext]):
     edit = result["review"]["edit"]
     visit = invoke_tool(search_nearby_places, station_id=edit["station_id"], minutes=edit["minutes"],
                         category=state["visit_category"])
-    return {"messages": visit["messages"], "trial_result": result, "visit_category": None}
+    selection = {**state["selected_tool"], "visit_category": state["visit_category"]}
+    return {"messages": visit["messages"], "selected_tool": selection,
+            "trial_result": result, "visit_category": None}
 
 
 def combine_trial_and_visit(trial, visit):

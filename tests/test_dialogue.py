@@ -183,3 +183,13 @@ class DialogueTest(unittest.TestCase):
         self.assertIn("55 phút", self.ask("Tổng thời gian sạc theo lịch hiện tại?"))
         self.assertIn("Mô phỏng", self.ask("Nếu trạm tới không còn chỗ thì sao?"))
         self.assertIn("Long Khánh", self.ask("Nếu trạm Long Khánh bị hỏng thì làm sao?"))
+
+    def test_brief_time_followup_keeps_the_visit_unless_the_question_changes(self):
+        self.assertIn("dư 11 phút", self.ask("Sạc 25 phút ở Thảo Điền thì ghé cà phê kịp không?"))
+        short = self.ask("Vậy còn 10 phút?")
+        self.assertIn("Long Thành", short)
+        self.assertIn("Chưa có điểm phù hợp", short)
+        self.assertIn("dư 1 phút", self.ask("15p thì sao?"))
+        distance = self.ask("Thế còn 10 phút thì đi được mấy km?")
+        self.assertIn("45.8 km", distance)
+        self.assertNotIn("điểm phù hợp", distance)

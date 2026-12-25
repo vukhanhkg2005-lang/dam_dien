@@ -27,6 +27,8 @@ UNRESOLVED_STATION = phrase(
     r"bao|bi|hong|loi|day|kin|het|mat|khong|toi|trong|nao|tren|sap|hoat|gan|da (?:day|hong|het)|[0-9]+)\b)[a-z0-9]+"
 )
 MINUTES = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:ph[uú]t|p|min)\b", re.I)
+TIME_ONLY = re.compile(r"(?:(?:the|vay|con|neu|chi|thu|sac|trong|lay|doi sang) )*"
+                       r"\d+ *(?:phut|p|min)(?: (?:thi sao|duoc khong|du khong|thoi|nhe))?")
 CHARGING = phrase("sac|nap dien")
 UNKNOWN_STOP = re.compile(
     r"\b(?:sac|dung|tram sac) (?:o|tai) (?:tram )?"
@@ -187,6 +189,8 @@ def route_question(state, context):
     comparing = bool(COMPARE.search(text))
     category = next((key for key, pattern in CATEGORY.items() if pattern.search(text)), None)
     visit = category or ("all" if label == "amenity" else None)
+    if not visit and TIME_ONLY.fullmatch(text):
+        visit = last.get("visit_category") or previous.get("category")
     review = REVIEW.search(text)
     use_previous = not current and (follow or comparing or review or visit or times and not charging)
     contextual = previous.get("station_id") if use_previous else None
