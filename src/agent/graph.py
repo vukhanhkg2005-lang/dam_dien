@@ -47,6 +47,7 @@ class AgentState(TypedDict, total=False):
     extraction: dict
     messages: list
     selected_tool: dict
+    review: dict
     answer: str
     attempts: int
     excluded_stations: list[str]
@@ -66,6 +67,7 @@ class RequestContext:
     remote: Callable | None = None
     plan_trip: Callable | None = None
     review_charge: Callable | None = None
+    simulate_event: Callable | None = None
     timing: list[dict] = field(default_factory=list)
 
 
@@ -185,12 +187,15 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
     context = runtime.context
     label = state["extraction"]["intent"]
     turn = {"intent": label}
+    review = None
     if state.get("messages"):
         message = state["messages"][-1]
         if message.status == "success":
             result = json.loads(message.content)
             answer = result["short" if state["driving_mode"] else "answer"]
             turn.update(state["selected_tool"])
+            if not state["driving_mode"]:
+                review = result.get("review")
         else:
             answer = "Chưa kiểm tra được dữ liệu. Hãy thử lại khi xe đã dừng."
     elif state.get("answer"):
@@ -203,7 +208,7 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
     if state["driving_mode"] and len(answer.split()) > DRIVING_WORD_LIMIT:
         answer = "Hãy dừng xe ở nơi an toàn để xem chi tiết hành trình."
     history = state.get("conversation_history", [])
-    return {"answer": answer, "conversation_history": [*history[-5:], turn]}
+    return {"answer": answer, "review": review, "conversation_history": [*history[-5:], turn]}
 
 
 @traced

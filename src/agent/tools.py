@@ -148,6 +148,18 @@ def charge_trial(context, station_id, minutes):
     })
 
 
+def review_card(context, option):
+    """Only a draft. POST /charge recalculates it before starting the human interrupt."""
+    station_id = option["station_id"]
+    return {
+        "edit": {"station_id": station_id, "minutes": option["minutes"], "revision": context.trip["revision"]},
+        "station": station_name(route_node(context, station_id)),
+        "next": station_name(option["next_point"]),
+        "next_soc": option["next_point"]["arrival_soc"],
+        "total_min": option["proposed_total_min"],
+    }
+
+
 @tool
 def simulate_charge(station_id: str, minutes: ChargeMinutes, include_range: bool, runtime: TripRuntime) -> dict:
     """Preview a non-final charging duration using the same safety graph as the slider."""
@@ -167,7 +179,7 @@ def simulate_charge(station_id: str, minutes: ChargeMinutes, include_range: bool
     summary = (f'Sạc {minutes} phút, rời trạm với {option["departure_soc"]:g}% pin. '
                f'{reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.')
     short = f'Mô phỏng {minutes} phút. {reason}Tới {new_name} còn {onward["arrival_soc"]:g}%.'
-    return reply(summary, short)
+    return reply(summary, short, review=review_card(context, option))
 
 
 @tool
@@ -178,7 +190,8 @@ def compare_routes(station_id: str, first: ChargeMinutes, second: ChargeMinutes,
     if not valid:
         return reply("Cả hai phương án đều thiếu dự phòng 10%. Hãy tăng thời gian sạc.")
     if len(valid) == 1:
-        return reply(f'Chỉ phương án sạc {valid[0]["minutes"]} phút giữ đủ 10% pin.')
+        return reply(f'Chỉ phương án sạc {valid[0]["minutes"]} phút giữ đủ 10% pin.',
+                     review=review_card(runtime.context, valid[0]))
     best, other = sorted(valid, key=lambda option: option["proposed_total_min"])
     difference = round(other["proposed_total_min"] - best["proposed_total_min"], 1)
     duration = best["proposed_total_min"]
@@ -186,8 +199,29 @@ def compare_routes(station_id: str, first: ChargeMinutes, second: ChargeMinutes,
         return reply(f"Sạc {first} hay {second} phút đều mất {duration:g} phút cả chuyến. Bạn muốn chọn mức nào?")
     return reply(f'Sạc {best["minutes"]} phút thay vì {other["minutes"]} phút giúp đến đích sớm hơn '
                  f'{difference:g} phút. Tổng thời gian còn lại {duration:g} phút.',
-                 f'Sạc {best["minutes"]} phút giúp đến đích sớm hơn {difference:g} phút.')
+                 f'Sạc {best["minutes"]} phút giúp đến đích sớm hơn {difference:g} phút.',
+                 review=review_card(runtime.context, best))
+
+
+@tool
+def propose_replan(incident: Literal["full", "offline", "drain", "traffic", "outage"],
+                   station_id: str | None, runtime: TripRuntime) -> dict:
+    """Replan on a copy of the trip. A hypothetical incident never changes the real feed."""
+    context = runtime.context
+    if incident in ("full", "offline"):
+        if not station_id:
+            return reply("Chặng còn lại không có trạm dừng sạc trong kế hoạch.")
+        if not scheduled_stop(context.trip["active"], station_id):
+            return reply("Trạm này không nằm trong lịch sạc còn lại.")
+    plan = context.simulate_event(context.trip, incident, station_id)
+    if not plan:
+        return reply("Mô phỏng không tìm được lộ trình giữ đủ 10% pin. Hãy dừng ở nơi an toàn.")
+    if not plan["stops"]:
+        return reply(f'Mô phỏng có thể đi thẳng, tới đích còn {plan["legs"][-1]["arrival_soc"]:g}% pin.')
+    first = plan["stops"][0]
+    summary = f'Mô phỏng ghé {station_name(first)}, tới nơi còn {first["arrival_soc"]:g}% pin.'
+    return reply(f'{summary} Còn {plan["total_min"]:g} phút đến đích. Lịch hiện tại vẫn được giữ.', summary)
 
 
 READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy,
-              search_nearby_places, simulate_charge, compare_routes)
+              search_nearby_places, simulate_charge, compare_routes, propose_replan)

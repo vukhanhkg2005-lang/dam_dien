@@ -85,6 +85,45 @@ class HTTPTest(unittest.TestCase):
         self.assertGreaterEqual(stored["active"]["min_soc"], 10)
         self.assertEqual(self.client.request("/api/preview", body | {"destination": "end"})[0], 400)
 
+    def test_chat_offer_requires_separate_review_and_owner_approval(self):
+        trip = self.client.request("/api/trips", dict(origin="start", destination="end",
+                                                       vehicle_id="vf5", soc=25, weather="dry"))[1]
+        path = "/api/trips/" + trip["id"]
+        def ask(text, **options):
+            return self.client.request("/api/ask", {"trip_id": trip["id"], "text": text, **options})
+
+        for text in ("Thử sạc 10 phút", "Thế còn 25 phút?", "Chọn phương án nhanh hơn"):
+            status, result = ask(text)
+            self.assertEqual(status, 200, result)
+        offer = result["review"]
+        self.assertEqual(offer["edit"], {"station_id": "thaodien", "minutes": 25, "revision": 1})
+        self.assertGreaterEqual(offer["next_soc"], 10)
+        self.assertEqual(self.client.request(path)[1], trip)
+        self.assertEqual(ask("Sạc thử 10 phút", revision=0)[0], 409)
+        self.assertNotIn("review", ask("Sạc thử 10 phút", driving_mode=True)[1])
+        self.assertEqual(ask("Có", tool_calls=[{"name": "commit_plan"}])[0], 400)
+        self.assertEqual(self.client.request(path)[1], trip)
+        pending = self.client.request(path + "/charge", offer["edit"])[1]
+        self.assertEqual(pending["state"], "pending")
+        self.assertNotIn("review", ask("Chọn phương án nhanh hơn")[1])
+        self.assertEqual(self.client.request(path)[1], pending)
+        self.assertEqual(self.client.request(path + "/charge", offer["edit"])[0], 409)
+        accepted = self.client.request(path + "/decision", {"revision": 2, "accept": True})[1]
+        self.assertEqual(accepted["active"]["stops"][0]["charge_min"], 25)
+
+    def test_chat_keeps_simulated_incident_out_of_the_approved_plan(self):
+        path, trip = self.create()
+        old = trip["active"]["stops"][0]["name"]
+        for text in (f"Nếu trạm {old} hỏng thì đi đâu?", "Giả sử trạm tới đầy, đi đâu tiếp?"):
+            status, result = self.client.request("/api/ask", {"text": text, "trip_id": trip["id"]})
+            self.assertEqual(status, 200)
+            self.assertIn("Mô phỏng", result["answer"])
+            self.assertNotIn(old, result["answer"])
+            self.assertEqual(self.client.request(path)[1], trip)
+        outage = self.client.request("/api/ask", {"text": "Nếu mất kết nối trạm sạc?", "trip_id": trip["id"]})
+        self.assertIn("10%", outage[1]["answer"])
+        self.assertNotIn("review", outage[1])
+
     def test_cantho_trip_is_selectable_from_public_catalog(self):
         region = next(r for r in self.client.request("/api/regions")[1] if r["id"] == "cantho")
         origin, destination = region["nodes"][0]["id"], region["nodes"][-1]["id"]

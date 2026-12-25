@@ -132,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
                       else service.change(owner, match[1], match[2], body))
         elif self.command == "POST" and self.path == "/api/ask":
             body = self.body()
-            fields(body, ("text",), ("trip_id", "driving_mode"))
+            fields(body, ("text",), ("trip_id", "driving_mode", "revision"))
             question = body["text"]
             if type(question) is not str or not 1 <= len(question.strip()) <= 240:
                 raise Problem(400, "Nhập câu hỏi dài từ 1 tới 240 ký tự.")
@@ -140,8 +140,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400, "Mã hành trình không hợp lệ.")
             if "driving_mode" in body and type(body["driving_mode"]) is not bool:
                 raise Problem(400, "Chế độ lái xe phải là true hoặc false.")
-            result = {"answer": service.ask(owner, body.get("trip_id"), question, body.get("driving_mode"),
-                                            self.server.intent_router)}
+            if "revision" in body and (type(body["revision"]) is not int or not body.get("trip_id")):
+                raise Problem(400, "Phiên bản hành trình không hợp lệ.")
+            result = service.chat(owner, body.get("trip_id"), question, body.get("driving_mode"),
+                                  self.server.intent_router, body.get("revision"))
         else:
             raise Problem(404, "Không tìm thấy tài nguyên.")
         # Log only fixed action categories and result codes.

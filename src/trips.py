@@ -192,6 +192,9 @@ class Trips:
         return trip, job
 
     def ask(self, owner, trip_id, question, driving_mode, remote):
+        return self.chat(owner, trip_id, question, driving_mode, remote)["answer"]
+
+    def chat(self, owner, trip_id, question, driving_mode, remote, revision=None):
         trip = None
         stored_mode, history = False, []
         if trip_id is not None:
@@ -200,15 +203,20 @@ class Trips:
                 stored_mode, history = self.store.dialogue(db, trip_id)
             if job and job[2] is not None:
                 trip = self._finalize_decision(owner, trip_id, trip["revision"], recover=True)
+            if revision is not None:
+                self.require_revision(trip, revision)
         context = self.context(trip, question=question, remote=remote, plan_trip=self.plan_for,
-                               review_charge=self.review_charge)
+                               review_charge=self.review_charge, simulate_event=self.simulate_event)
         result = self.agent.run(telemetry(context) | {
             "action": "ask", "driving_mode": stored_mode if driving_mode is None else driving_mode,
             "conversation_history": history,
         }, context)
         if trip:
             self.store.remember_turn(owner, trip, history, result["driving_mode"], result["conversation_history"][-1])
-        return result["answer"]
+        reply = {"answer": result["answer"]}
+        if result.get("review"):
+            reply["review"] = result["review"]
+        return reply
 
     def change(self, owner, trip_id, action, body):
         if action == "charge":
@@ -329,7 +337,13 @@ class Trips:
         else:
             trip["message"] = "Đã giữ kế hoạch đã duyệt." if previous else "Đã dừng theo lựa chọn của tài xế."
 
-    def event(self, trip, kind):
+    def simulate_event(self, trip, kind, station_id):
+        # Only the simulated station feed is mutated in place by event().
+        scenario = dict(trip, statuses=dict(trip["statuses"]))
+        self.event(scenario, kind, station_id=station_id)
+        return scenario["proposal"]
+
+    def event(self, trip, kind, *, station_id=None):
         if kind not in ("full", "offline", "drain", "traffic", "advance", "outage"):
             raise Problem(400, "Sự kiện chưa được hỗ trợ.")
         if trip["state"] not in ("active", "pending"):
@@ -343,7 +357,7 @@ class Trips:
         if kind in ("full", "offline"):
             if not last["stops"]:
                 raise Problem(409, "Chặng còn lại không cần dừng sạc.")
-            trip["statuses"][last["stops"][0]["id"]] = kind
+            trip["statuses"][station_id or last["stops"][0]["id"]] = kind
         elif kind == "drain":
             trip["soc"] = max(0, trip["soc"] - 11)
         elif kind == "traffic":

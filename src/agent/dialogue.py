@@ -3,15 +3,17 @@ import re
 
 from langchain_core.messages import AIMessage
 
-from ..assistant_nlu import BLOCKED, MODELS, OUTSIDE, PERCENT, SOC_VALUE, extract_place, extract_soc, phrase
+from ..assistant_nlu import (BLOCKED, INCIDENT_CUES, MODELS, OUTSIDE, PERCENT, SOC_VALUE,
+                             extract_place, extract_soc, phrase)
 from ..assistant_scope import normalize
 from ..vehicles import VEHICLES
 from .tools import (compare_routes, get_charge_schedule, get_station_status, get_vehicle_profile,
-                    predict_energy, search_nearby_places, simulate_charge)
+                    predict_energy, propose_replan, search_nearby_places, simulate_charge)
 
 TOTAL = phrase(r"tong|ca (?:chuyen|tuyen|hanh trinh)|tat ca|cong lai|het thay")
 PROFILE = phrase(r"dung luong|bao nhieu kwh|pin may kwh|thong so|ho so xe|cong suat sac")
-STATUS = phrase(r"tinh trang|trang thai|con cho|trong khong|con trong|dang trong|con tru|con hoat dong|con dung duoc")
+STATUS = phrase(r"tinh trang|trang thai|con cho|trong khong|con trong|dang trong|con tru|con hoat dong|"
+                r"con dung duoc|(?:day|hong|kin cho) (?:chua|khong)")
 DESTINATION = phrase(r"(?:toi|den|tai|o) (?:dich|noi|diem cuoi)|cuoi (?:chuyen|hanh trinh)")
 FOLLOW_UP = phrase(r"^(?:the|vay|neu|con|hay|doi sang|thu)|thi sao|(?:o|den|toi|luc) do|tram (?:do|ay|nay)")
 COMPARE = phrase(r"so sanh|nhanh (?:hon|nhat)|som hon|toi uu hon|phuong an nao|lua chon nao")
@@ -92,7 +94,9 @@ def recent_trials(history):
 
 def route_trial(context, history, station, times, comparing, include_range):
     values = [int(t) for t in times]
-    if comparing:
+    if len(values) == 2 and values[0] == values[1]:
+        return {"answer": "Hãy chọn hai thời lượng sạc khác nhau để so sánh."}
+    if comparing and len(values) < 2:
         previous_station, previous = recent_trials(history)
         if previous_station == station:
             values = list(dict.fromkeys([*previous, *values]))[-2:]
@@ -132,7 +136,7 @@ def route_energy(text, label, context, last, follow, named, vehicle):
 
 def route_question(state, context):
     text = normalize(context.question)
-    if BLOCKED.search(text) or OUTSIDE.search(text):
+    if BLOCKED.search(text) or OUTSIDE.search(text) or phrase("giam gia|khuyen mai|chiet khau").search(text):
         return {}
     label = state["extraction"]["intent"]
     models = MODELS.findall(text)
@@ -169,15 +173,27 @@ def route_question(state, context):
     comparing = bool(COMPARE.search(text))
     contextual = previous.get("station_id") if follow or comparing or times and not charging else None
     station = resolve_stop(text, context, named or contextual)
+    if STATUS.search(text) and (named or phrase("tram|tru").search(text)):
+        if not station:
+            return {"answer": "Bạn muốn kiểm tra trạm nào trên tuyến?"}
+        return invoke_tool(get_station_status, station_id=station)
+    incident_text = re.sub(r"\b(?:o|tai) day\b", "", text)
+    incident = next((kind for kind, pattern in INCIDENT_CUES.items() if pattern.search(incident_text)), None)
+    if times or comparing or incident:
+        soc = extract_soc(context.question)
+        if ((vehicle and vehicle != context.vehicle.id) or (soc is not None and soc != trip["soc"])
+                or len(set(models)) > 1):
+            return {"answer": "Xe hoặc mức pin khác chuyến hiện tại. Hãy lập chuyến mới rồi thử lại."}
+        if incident and (times or comparing):
+            return {"answer": "Bạn muốn mô phỏng sự cố hay thử thời lượng sạc trên lịch hiện tại?"}
+    if incident:
+        affected = station if incident in ("full", "offline") else None
+        return invoke_tool(propose_replan, incident=incident, station_id=affected)
     if times and not (contextual or named or charging):
         return {"answer": "Bạn muốn thử thời gian sạc ở trạm nào?"}
     category = next((key for key, pattern in CATEGORY.items() if pattern.search(text)), None)
     if (times or comparing) and not (label == "amenity" or category):
         return route_trial(context, history, station, times, comparing, bool(phrase("km|bao xa|tam di").search(text)))
-    if STATUS.search(text) and (named or phrase("tram|tru").search(text)):
-        if not station:
-            return {"answer": "Bạn muốn kiểm tra trạm nào trên tuyến?"}
-        return invoke_tool(get_station_status, station_id=station)
     if follow and named and label == "other" and not vehicle:
         if last.get("tool") == "get_charge_schedule":
             return invoke_tool(get_charge_schedule, station_id=named, scope="stop")
