@@ -47,6 +47,8 @@ MAE là trung bình sai số tuyệt đối theo kWh/100 km. Ba cột đầu tí
 
 ## Từ đường dự báo đến lịch sạc
 
+Phần này mô tả lịch Nhanh mặc định. Hai [chiến lược dự phòng bổ sung](risk.md) thay biên 8% bằng giá trị lớn hơn và giữ cùng cách xử lý đường, xe, nhiệt độ và thời tiết.
+
 1. Mô hình chỉ ước lượng **tỷ lệ thay đổi** so với 100 km/h, 25 °C. Mốc quy đổi do dự án chọn, không đại diện cho tốc độ thử nghiệm của Canada. Tỷ lệ dự báo ở 120 km/h, 25 °C xấp xỉ 1,239 lần mốc.
 2. Nhân tỷ lệ với [mức cao tốc của mẫu xe](vehicles.md). VF 8 Eco và VF 9 Eco dùng tham chiếu Canada năm 2024, quy đổi 29,5 × 90% = 26,55 kWh/100 km theo giả định hiệu suất sạc. VF 3, 5, 6, 7 dùng mức mô phỏng có sẵn. Không thay VF 7 Eco bằng thông số bản Plus. Bảng Canada được dùng để kiểm chứng mức tham chiếu, tách biệt với dữ liệu học.
 3. Khung cao tốc áp dụng mức này trên số km cao tốc được gắn nhãn theo chiều đi, nhân 1,16 khi giả lập mưa. Phần trăm hiển thị tính trên toàn bộ dung lượng pin khả dụng của xe. Độ dốc và biên dự phòng được tính trong lịch cả tuyến. Các tuyến thiếu nhãn cao tốc không được tự suy diễn loại đường.

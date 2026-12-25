@@ -1,5 +1,59 @@
 # Báo cáo quality gate · Dặm điện
 
+## Phase 3 hiệu chỉnh sai số và lập lịch theo rủi ro
+
+Kiểm tra tại `02ed26d` trên Windows 11, Ryzen 5 5600H, 12 luồng logic, Python 3.14.8. Chỉ chạy trên máy, không gọi OpenRouter. [Phương pháp và cách tái tạo](risk.md) · [Dự báo ngoài tập huấn luyện](../eval/risk_calibration.json) · [Kết quả mô phỏng](../eval/risk_results.json)
+
+### Phân tích mô hình
+
+| Mô hình | MAE gộp theo chuyến BMW i3, kWh/100 km |
+| --- | ---: |
+| Mức tiêu hao cố định học từ các chuyến huấn luyện | 3,313 |
+| Ridge chỉ dùng tốc độ | 2,772 |
+| Ridge dùng tốc độ và nhiệt độ | 2,079 |
+
+MAE giảm 37,3% so với mức cố định. Cách tính gộp chỉ xét các cửa sổ được giữ lại trong mỗi chuyến. Kiểm tra chéo lồng nhau với 1.830 cặp chuyến bị loại khi học. Khoảng dự báo hai phía danh nghĩa 95% bao phủ **58/61 chuyến (95,08%)**, nằm trong mục tiêu 93–97%. Chiều rộng trung bình **16,57 kWh/100 km** cho thấy độ bất định còn lớn. Hai ngưỡng trên một phía P80 và P95 bao phủ tương ứng 49/61 và 58/61 chuyến.
+
+Chưa có tập đo độc lập trên VinFast ở Việt Nam. Mục tiêu sai số pin khi tới trạm ≤ 3 điểm phần trăm và kiểm định ngoài mẫu trên xe, tuyến mới vẫn chưa đo được. Không suy ra hai tiêu chí đó từ sai số kWh/100 km.
+
+### So sánh lịch trên cùng nhóm chuyến
+
+100 cặp điểm có hướng × 6 mẫu xe × 2 thời tiết × 4 mức pin (25%, 43%, 58%, 82%) tạo 4.800 cấu hình. Dùng mức tiêu hao tham chiếu của từng xe. Ba lịch tạo **14.400 trường hợp**. Phép kiểm tra độc lập dựng lại năng lượng từng chặng, tính khả năng tới đích và tính pin sau sạc trực tiếp từ công suất và thời gian. Trong 831.979 lượt mô phỏng sai số, tổng số lần vi phạm trước và sau khi sạc của từng lịch đều khớp với bộ đếm của ứng dụng. Không phát hiện sai khác về tính khả thi hoặc mức dự phòng của lịch theo ngân sách đã chọn.
+
+| Lịch | Lập được / 4.800 | Bị chặn | Lượt mô phỏng sai số |
+| --- | ---: | ---: | ---: |
+| Nhanh | 4.596 | 204 | 280.356 |
+| Cân bằng | 4.571 | 229 | 278.831 |
+| Thận trọng | 4.472 | 328 | 272.792 |
+
+Chỉ đối chiếu chi phí và số lần thiếu pin trên **1.421 cấu hình** mà lịch Nhanh cần sạc và cả ba lịch đều khả thi. Mỗi phương án thử trên cùng 1.421 × 61 = 86.681 tổ hợp cấu hình và sai số. Đối chứng bổ sung cố định trạm như lịch Nhanh và ở lại thêm 5 phút mỗi lần sạc.
+
+| Lịch | Lượt dưới 10% pin / 86.681 | Tỷ lệ mô phỏng | Tăng trung bình | Chuyến vi phạm khi hao thêm 5% / 1.421 | Khi hao thêm 10% / 1.421 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nhanh | 21.454 | 24,75% | 0 phút | 1.370 | 1.420 |
+| Cân bằng | 14.420 | 16,64% | 2,05 phút | 0 | 1.344 |
+| Nhanh và thêm 5 phút/trạm | 10.258 | 11,83% | 5,73 phút | 38 | 224 |
+| Thận trọng | 2.646 | 3,05% | 15,32 phút | 0 | 0 |
+
+Lịch Cân bằng giảm 32,79% số lượt xuống dưới ngưỡng so với lịch Nhanh trong phân phối mô phỏng. Lịch Thận trọng giảm 87,67% nhưng mất thêm 15,32 phút trung bình và chặn thêm 124 cấu hình trên toàn bộ tập. Hai cột cuối dùng mức tiêu hao cao hơn **ngân sách của lịch Nhanh** 5% hoặc 10%, tức hệ số 1,134 và 1,188 trước làm tròn. Mức 1,188 vượt ngưỡng 1,1368 của lịch Cân bằng. Vì thế số lần vi phạm của lịch này tăng mạnh ở phép thử thứ hai.
+
+Đây là phép thử độ nhạy, giữ nguyên thời lượng và trạm, không có can thiệp giữa hành trình. Mỗi lượt chỉ đếm lần vi phạm đầu tiên. Các tỷ số sai số BMW dùng để chọn ngưỡng cũng được dùng lại khi so sánh. Số lượt không đại diện cho số chuyến thực địa độc lập hoặc xác suất mất an toàn trên VinFast.
+
+### Hồi quy và trải nghiệm
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| unittest và pytest | Cùng 93/93 ca, gồm 84 ca Phase 2 |
+| `eval/quality_gate.py` | 14/14, Macro-F1 0,9567, schema 100%, slot 97,22% |
+| Kịch bản gốc | Hoàn thành 96/96, vi phạm 0/126 phương án, duyệt 57/57, chế độ lái xe 96/96 |
+| Tải và sự cố | 50/50 yêu cầu đồng thời, 6/6 sự cố liên tiếp |
+| P95 lập lịch / đổi lịch / hỏi đáp | 56,34 / 60,75 / 39,21 ms, mỗi nhóm 60 yêu cầu sau 5 lần làm nóng |
+| `eval/dialogue.py` | 60/60 hội thoại, 336/336 lượt khớp và giữ nguyên chuyến |
+| `eval/highway_gate.py` | 1.200/1.200 trường hợp, 1.097 lịch hợp lệ và 103 bị chặn đúng |
+| `eval/risk_gate.py` | 6/6 tiêu chí, mã thoát 0 |
+
+P95 là một lần chạy bộ HTTP gốc trên loopback. Các số này không đo độ trễ riêng của màn hình so sánh. Trên trình duyệt, thử VF 5 Plus pin 58%, 100 km/h, 25 °C và trời khô từ TP.HCM đi Phan Thiết. Lịch Nhanh có 15/61 lượt xuống dưới ngưỡng trước lần sạc đầu. Chuyển sang Cân bằng đổi trạm đầu từ Long Khánh sang Long Thành, tăng 7 phút và còn 0/61 lượt dưới ngưỡng trước trạm đầu, 10/61 sau khi sạc. Tải lại giữ thẻ chờ duyệt. Sau khi duyệt, web và chatbot cùng báo 16/61, 10/61 và 2/61 cho ba lịch.
+
 ## Phase 2 dự báo tiêu hao cao tốc
 
 Mã kiểm tra tại `8ac47f5`, mô hình `14a7fe6eab26`. Chạy local trên Windows 11, Python 3.14.8, 12 luồng logic. Các bài đo HTTP dùng loopback và SQLite riêng, không gọi dịch vụ phân loại từ xa.

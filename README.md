@@ -17,6 +17,20 @@ Mở **http://127.0.0.1:8765**. Dừng bằng Ctrl+C. Muốn dùng cổng khác,
 
 Để bật phân loại bổ sung bằng NVIDIA, sao chép `.env.example` thành `.env`, điền `OPENROUTER_API_KEY` rồi khởi động lại server. Cấu hình dùng `nvidia/nemotron-3.5-lightning:free`. Khi thiếu khóa hoặc dịch vụ gián đoạn, chatbot dùng bộ phân loại cục bộ. [Cách giới hạn dữ liệu gửi đi](docs/model.md)
 
+## Thử so sánh mức dự phòng
+
+Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, pin **58%**, trời khô, 100 km/h và 25 °C. Lập kế hoạch, rồi bấm **So sánh lịch sạc** dưới thông tin chuyến.
+
+| Lịch | Trạm đầu | Tổng thời gian | Số lần dưới 10% pin trong 61 mô phỏng |
+| --- | --- | ---: | ---: |
+| Nhanh | Long Khánh | 208,9 phút | 16 |
+| Cân bằng | Long Thành | 215,9 phút | 10 |
+| Thận trọng | Long Thành | 233,9 phút | 2 |
+
+Chọn **Xem lịch Cân bằng**, thử tải lại trang rồi duyệt hoặc giữ lịch cũ. Chatbot hỗ trợ “So sánh rủi ro thiếu pin” và câu tiếp nối “Vậy còn phương án thận trọng?”. Chatbot chỉ đọc kết quả. Để tránh gây phân tâm, bảng so sánh được ẩn trong chế độ lái xe.
+
+Mỗi mô phỏng dùng một sai số đo trên các đoạn chạy của BMW i3. Số lần dưới ngưỡng cho biết độ nhạy của lịch với bộ sai số đó. Chưa có dữ liệu để quy đổi sang xác suất ngoài đường của VinFast. [Cách đọc kết quả và chạy lại](docs/risk.md).
+
 ## Thử dự báo tiêu hao cao tốc
 
 Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, pin **58%**, trời khô và **25 °C**. Trong **Mô phỏng cao tốc**, đổi từ **100** lên **120 km/h**. Với 85,9 km cao tốc trong dữ liệu đường, ước tính tăng từ **14,8** lên **18,4 kWh**. Tầm đi quy đổi của cả tuyến tới ngưỡng dự phòng giảm từ 98 xuống 89 km.
@@ -65,6 +79,7 @@ python -B -m pytest -q -p no:cacheprovider
 python -B eval/quality_gate.py
 python -B eval/dialogue.py
 python -B eval/highway_gate.py
+python -B eval/risk_gate.py --check
 ```
 
 | Chỉ số | Before (PoC) | After (Upgraded) |
@@ -81,6 +96,7 @@ python -B eval/highway_gate.py
 - [Nguồn dữ liệu, giấy phép và cách tạo snapshot](docs/DATA.md)
 - [Hồ sơ xe và dữ liệu thử cao tốc](docs/vehicles.md)
 - [Dữ liệu cảm biến, mô hình Ridge và kiểm tra theo chuyến](docs/energy.md)
+- [Hiệu chỉnh sai số và so sánh lịch sạc theo mức dự phòng](docs/risk.md)
 - [Đường và tiện ích quanh trạm miền Nam](docs/places.md) · [TP.HCM – Vũng Tàu](docs/vungtau.md) · [TP.HCM – Cần Thơ](docs/cantho.md) · [Đà Nẵng – Hội An](docs/central.md)
 - [Huấn luyện mô hình local](docs/model.md)
 - [Vận hành, bảo vệ dữ liệu và khôi phục](docs/operations.md)

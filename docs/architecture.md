@@ -21,6 +21,18 @@ Dặm điện chạy trên HTTP loopback, SQLite và planner số học. Trạng
 
 TripStore lưu phiên bản, tốc độ, nhiệt độ, hệ số và dự báo theo chuyến. `Trips.vehicle_for` dựng lại mức tiêu hao cao tốc đã áp dụng cho planner và validator từ hệ số lưu trong chuyến. Khi đổi mô hình trên đĩa, lịch cũ vẫn dùng hệ số đó. Công cụ so sánh từ chối khi phiên bản mô hình khác. Nếu thiếu mô hình hoặc sai checksum, yêu cầu mô phỏng mới trả 503. Web hiển thị cảnh báo và dùng hồ sơ gốc sau khi lấy lại bản xem trước. [Cách tính và mức dự phòng](energy.md).
 
+### Dự phòng khi tiêu hao biến động
+
+Máy chủ đọc `models/risk.json` và đối chiếu checksum với `eval/risk_calibration.json` và mô hình cao tốc. [Quy tắc tính mức đệm và kiểm tra theo chuyến](risk.md) dùng lại `best_schedule` với một ngân sách năng lượng cho mỗi chiến lược. Planner, validator và công cụ thử thời lượng sạc cùng dùng ngân sách của chuyến.
+
+| Thao tác theo `/api/trips/{id}` | Hợp đồng |
+| --- | --- |
+| `POST /risk-preview` | Nhận `revision`. Tính từ checkpoint hiện tại. Trả phiên bản phân phối và ba lựa chọn kèm khả năng thực hiện, số phút, trạm và số lần mô phỏng vi phạm. Không thay đổi lịch. |
+| `POST /risk` | Nhận `revision`, `version`, `mode` thuộc `fast`, `balanced`, `cautious`. Máy chủ tính lại phương án. Không nhận điểm sai số hoặc lịch từ trình duyệt. Nếu bất khả thi trả 422, sai phiên bản trả 409. |
+| `POST /decision` | Dùng cơ chế duyệt chung. Kiểm tra lại mức dự phòng ứng với lịch được chọn rồi áp dụng cả hai trong cùng giao dịch. |
+
+TripStore giữ mức đã duyệt trong `risk`. Chuyến chưa chọn chiến lược dùng ngưỡng gốc. Đề xuất tạm chứa `proposed_risk` với bản sao các tỷ số và mã phiên bản, cùng nằm trong fingerprint. Khi từ chối, mức cũ được giữ. Sự cố mới hủy đề xuất chưa duyệt, lập lại lịch từ mức đã duyệt. Nếu không còn tệp hiệu chỉnh, các chuyến đã chọn vẫn dùng phân phối đã lưu. Yêu cầu so sánh mới chưa có bản sao phù hợp nhận 503.
+
 ### Hội thoại và quyền gọi công cụ
 
 `POST /api/ask` nhận `text` cùng các trường tùy chọn `trip_id`, `revision` và `driving_mode`. Web gửi phiên bản đã hiển thị. Sau khi kiểm tra chủ chuyến, máy chủ tạo ngữ cảnh dùng riêng cho yêu cầu. Với câu hỏi cần tính toán, `tool_planner_node` tạo lệnh có kiểu trong `AIMessage.tool_calls`. LangGraph `ToolNode` thực thi công cụ bằng `ToolRuntime` do máy chủ cấp. Trình duyệt không được chỉ định lệnh gọi.
@@ -30,6 +42,7 @@ TripStore lưu phiên bản, tốc độ, nhiệt độ, hệ số và dự báo
 | `get_vehicle_profile`, `get_station_status` | Đọc hồ sơ xe và tình trạng trạm giả lập trên tuyến. |
 | `get_charge_schedule`, `predict_energy` | Phân biệt một lần sạc với cả chuyến. Tính lại khi tài xế giả định đổi xe, mức pin hoặc thời tiết. |
 | `estimate_highway` | So sánh tối đa hai tốc độ trên phần cao tốc còn lại từ checkpoint. Từ chối tạo thẻ thay đổi lịch nếu câu hỏi thử đồng thời tốc độ và số phút sạc. |
+| `compare_risk` | Đọc cùng kết quả với bảng so sánh, giải thích tổng số lần thiếu pin, trạm đầu và thời gian tăng giảm. Không tạo đề xuất hoặc duyệt. |
 | `simulate_charge`, `compare_routes` | Dùng cùng phép tính với thanh chỉnh thời lượng. Xét 5–120 phút tại lần sạc trước trạm cuối, xếp hạng theo tổng thời gian còn lại. |
 | `search_nearby_places` | Lọc địa điểm theo hoạt động và thời gian sạc, gồm cả lượt đi và về. |
 | `propose_replan` | Mô phỏng sự cố trên bản sao chuyến và trạng thái trạm. |
