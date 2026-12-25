@@ -1,0 +1,81 @@
+{
+  "passed": true,
+  "checks": {
+    "matrix": true,
+    "interval_coverage": true,
+    "independent_replay": true,
+    "paired_stress": true,
+    "paired_empirical_improvement": true,
+    "paired_time_tradeoff": true
+  },
+  "directed_pairs": 100,
+  "cases": 4800,
+  "strategy_cases": 14400,
+  "scenarios": 61,
+  "interval95_coverage": 0.95082,
+  "budgets_bp": {
+    "fast": 10800,
+    "balanced": 11368,
+    "cautious": 14921
+  },
+  "by_strategy": {
+    "fast": {
+      "planned": 4596,
+      "before_charge": 6981,
+      "after_charge": 20250,
+      "trials": 280356,
+      "blocked": 204
+    },
+    "balanced": {
+      "planned": 4571,
+      "before_charge": 5116,
+      "after_charge": 13956,
+      "trials": 278831,
+      "blocked": 229
+    },
+    "cautious": {
+      "planned": 4472,
+      "before_charge": 254,
+      "after_charge": 3431,
+      "trials": 272792,
+      "blocked": 328
+    }
+  },
+  "paired_charging_cases": 1421,
+  "paired": {
+    "fast": {
+      "extra_minutes": 0.0,
+      "plus_5": 1370,
+      "plus_5_before_charge": 29,
+      "plus_10": 1420,
+      "plus_10_before_charge": 60,
+      "empirical_breaches": 21454
+    },
+    "balanced": {
+      "extra_minutes": 2914.0,
+      "plus_5": 0,
+      "plus_5_before_charge": 0,
+      "plus_10": 1344,
+      "plus_10_before_charge": 35,
+      "empirical_breaches": 14420
+    },
+    "cautious": {
+      "extra_minutes": 21774.0,
+      "plus_5": 0,
+      "plus_5_before_charge": 0,
+      "plus_10": 0,
+      "plus_10_before_charge": 0,
+      "empirical_breaches": 2646
+    },
+    "fast_plus_5_minutes": {
+      "extra_minutes": 8140.0,
+      "plus_5": 38,
+      "plus_5_before_charge": 29,
+      "plus_10": 224,
+      "plus_10_before_charge": 60,
+      "empirical_breaches": 10258
+    }
+  },
+  "failure_count": 0,
+  "examples": []
+}
