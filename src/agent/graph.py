@@ -9,6 +9,7 @@ from typing import Any, Callable, Literal, TypedDict
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 from langsmith import tracing_context
@@ -17,7 +18,9 @@ from ..assistant_nlu import extract
 from ..assistant_scope import normalize, question_cues
 from ..intent import HOLD, render_answer
 from ..vehicles import Vehicle
+from .dialogue import route_question
 from .safety import validate_plan
+from .tools import READ_TOOLS
 
 LOG = logging.getLogger("ev")
 MAX_PLAN_ATTEMPTS = 3
@@ -42,6 +45,7 @@ class AgentState(TypedDict, total=False):
     driving_mode: bool
     conversation_history: list[dict]
     extraction: dict
+    messages: list
     answer: str
     attempts: int
     excluded_stations: list[str]
@@ -59,6 +63,7 @@ class RequestContext:
     calculate: Callable[[tuple[str, ...]], tuple[dict | None, dict | None]] | None = None
     question: str = ""
     remote: Callable | None = None
+    plan_trip: Callable | None = None
     timing: list[dict] = field(default_factory=list)
 
 
@@ -127,6 +132,21 @@ def intent_router_node(state: AgentState, runtime: Runtime[RequestContext]):
     return {"extraction": extract(context.question, remote=remote)}
 
 
+@traced
+def tool_planner_node(state: AgentState, runtime: Runtime[RequestContext]):
+    return route_question(state, runtime.context)
+
+
+def trace_tool(request, execute):
+    start = time.perf_counter_ns()
+    response = execute(request)
+    request.runtime.context.timing.append({
+        "node": "trip_tools", "tool": request.tool.name, "status": response.status,
+        "ms": round((time.perf_counter_ns() - start) / 1e6, 3),
+    })
+    return response
+
+
 def driving_answer(trip, label):
     if label == "other":
         return HOLD
@@ -162,13 +182,22 @@ def driving_answer(trip, label):
 def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext]):
     context = runtime.context
     label = state["extraction"]["intent"]
-    if state["driving_mode"]:
+    if state.get("messages"):
+        message = state["messages"][-1]
+        if message.status == "success":
+            result = json.loads(message.content)
+            answer = result["short" if state["driving_mode"] else "answer"]
+        else:
+            answer = "Chưa kiểm tra được dữ liệu. Hãy thử lại khi xe đã dừng."
+    elif state.get("answer"):
+        answer = state["answer"]
+    elif state["driving_mode"]:
         answer = driving_answer(context.trip, label)
-        if len(answer.split()) > DRIVING_WORD_LIMIT:
-            answer = "Hãy dừng xe ở nơi an toàn để xem chi tiết hành trình."
     else:
         cues, _ = question_cues(normalize(context.question))
         answer = render_answer(context.question, context.trip, label, cues)[:160]
+    if state["driving_mode"] and len(answer.split()) > DRIVING_WORD_LIMIT:
+        answer = "Hãy dừng xe ở nơi an toàn để xem chi tiết hành trình."
     history = state.get("conversation_history", [])
     return {"answer": answer, "conversation_history": [*history[-5:], {"intent": label}]}
 
@@ -192,7 +221,7 @@ class AgentGraph:
         self.checkpointer = checkpointer
         builder = StateGraph(AgentState, context_schema=RequestContext)
         nodes = (telemetry_and_planner_node, incident_replan_node, safety_validator_node,
-                 intent_router_node, response_synthesizer_node, human_approval_interrupt)
+                 intent_router_node, tool_planner_node, response_synthesizer_node, human_approval_interrupt)
         for node in nodes:
             builder.add_node(node.__name__, node)
         builder.add_conditional_edges(START, start_node, [
@@ -201,7 +230,12 @@ class AgentGraph:
         builder.add_edge("telemetry_and_planner_node", "safety_validator_node")
         builder.add_edge("incident_replan_node", "safety_validator_node")
         builder.add_conditional_edges("safety_validator_node", after_validation, ["incident_replan_node", END])
-        builder.add_edge("intent_router_node", "response_synthesizer_node")
+        builder.add_node("trip_tools", ToolNode(READ_TOOLS, wrap_tool_call=trace_tool,
+                                                handle_tool_errors="Tool unavailable"))
+        builder.add_edge("intent_router_node", "tool_planner_node")
+        builder.add_conditional_edges("tool_planner_node", lambda state: bool(state.get("messages")),
+                                      {True: "trip_tools", False: "response_synthesizer_node"})
+        builder.add_edge("trip_tools", "response_synthesizer_node")
         builder.add_edge("response_synthesizer_node", END)
         builder.add_edge("human_approval_interrupt", END)
         self.builder = builder

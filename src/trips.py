@@ -200,7 +200,7 @@ class Trips:
                 stored_mode, history = self.store.dialogue(db, trip_id)
             if job and job[2] is not None:
                 trip = self._finalize_decision(owner, trip_id, trip["revision"], recover=True)
-        context = self.context(trip, question=question, remote=remote)
+        context = self.context(trip, question=question, remote=remote, plan_trip=self.plan_for)
         result = self.agent.run(telemetry(context) | {
             "action": "ask", "driving_mode": stored_mode if driving_mode is None else driving_mode,
             "conversation_history": history,
