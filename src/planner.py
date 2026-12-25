@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from .vehicles import REFERENCE
 
 RESERVE = 100  # tenths of one percent
+SCALE = 10_000  # energy multipliers in basis points
+FLOOR = 10_800
 
 
 def station_feed(nodes, statuses):
@@ -14,7 +16,9 @@ def station_feed(nodes, statuses):
     return {n["id"]: statuses.get(n["id"], "available") for n in nodes if n["charger_kw"] > 0}
 
 
-def estimate_segments(nodes, weather, traffic, vehicle=REFERENCE):
+def estimate_segments(nodes, weather, traffic, vehicle=REFERENCE, factor_bp=FLOOR):
+    """Replay may use lower actual consumption, planning enforces FLOOR separately."""
+    factor = factor_bp / SCALE
     cumulative_energy = [0]
     cumulative_time = [0.0]
     for a, b in zip(nodes, nodes[1:]):
@@ -24,7 +28,7 @@ def estimate_segments(nodes, weather, traffic, vehicle=REFERENCE):
         kwh = ((km-highway) * vehicle.consumption_kwh_100km + highway * vehicle.highway_kwh_100km) / 100
         kwh *= (1.16 if weather == "rain" else 1) * (1.15 if traffic else 1)
         kwh += vehicle.loaded_kg * 9.81 * climb / (3_600_000 * .85)
-        energy = math.ceil(kwh * 1.08 / vehicle.battery_kwh * 1000)
+        energy = math.ceil(kwh * factor / vehicle.battery_kwh * 1000)
         cumulative_energy.append(cumulative_energy[-1] + energy)
         minutes = b.get("segment_drive_min", km / 65 * 60)
         cumulative_time.append(cumulative_time[-1] + minutes * (1.45 if traffic else 1) * (1.07 if weather == "rain" else 1))
@@ -137,7 +141,9 @@ TOOLS = {fn.__name__: fn for fn in (station_feed, estimate_segments, best_schedu
 
 
 def plan(corridor, *, soc=58, weather="dry", start_id="start", statuses=None, traffic=False,
-         vehicle=REFERENCE, charge_override=None, charge_overrides=None):
+         vehicle=REFERENCE, charge_override=None, charge_overrides=None, budget_bp=FLOOR):
+    if type(budget_bp) is not int or not FLOOR <= budget_bp <= 5 * SCALE:
+        raise ValueError("invalid energy budget")
     if type(soc) not in (int, float) or not math.isfinite(soc) or not 0 <= soc <= 100:
         raise ValueError("invalid SOC")
     nodes = corridor["nodes"]
@@ -167,7 +173,7 @@ def plan(corridor, *, soc=58, weather="dry", start_id="start", statuses=None, tr
             station_id not in {n["id"] for n in remaining[:-1]} or feed.get(station_id) not in ("available", "busy")
             for station_id, minutes in charge_overrides.items())):
         raise ValueError("invalid charge override")
-    segments = call("estimate_segments", remaining, weather, traffic, vehicle)
+    segments = call("estimate_segments", remaining, weather, traffic, vehicle, budget_bp)
     battery = math.floor(soc * 10)
     path = call("best_schedule", remaining, battery, feed, segments, vehicle, charge_overrides) if battery >= RESERVE else None
     safe = call("guard_reserve", path, battery)

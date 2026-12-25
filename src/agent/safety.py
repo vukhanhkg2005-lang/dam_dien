@@ -3,6 +3,7 @@ import math
 from dataclasses import dataclass
 
 from ..planner import RESERVE, charging_minutes, estimate_segments
+from ..risk import margin
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ def _tenths(soc):
 def _replay(route, vehicle, trip, candidate):
     nodes = route["nodes"]
     indices = {node["id"]: index for index, node in enumerate(nodes)}
-    energy, _ = estimate_segments(nodes, trip["weather"], trip["traffic"], vehicle)
+    energy, _ = estimate_segments(nodes, trip["weather"], trip["traffic"], vehicle, margin(trip.get("risk")))
     current = indices[trip["checkpoint"]]
     battery = math.floor(trip["soc"] * 10)
     if battery < RESERVE:
