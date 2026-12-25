@@ -3,3 +3,4 @@
 data/eval/test.jsonl text eol=lf
 data/energy/* text eol=lf
 models/highway.json text eol=lf
+models/risk.json text eol=lf
