@@ -71,6 +71,7 @@ class RequestContext:
     remote: Callable | None = None
     plan_trip: Callable | None = None
     review_charge: Callable | None = None
+    compare_risk: Callable | None = None
     simulate_event: Callable | None = None
     trials: dict = field(default_factory=dict)
     timing: list[dict] = field(default_factory=list)

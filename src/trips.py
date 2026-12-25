@@ -294,6 +294,7 @@ class Trips:
             if revision is not None:
                 self.require_revision(trip, revision)
         context = self.context(trip, question=question, remote=remote, plan_trip=self.plan_for,
+                               compare_risk=self.compare_risk,
                                review_charge=self.review_charge, simulate_event=self.simulate_event)
         result = self.agent.run(telemetry(context) | {
             "action": "ask", "driving_mode": stored_mode if driving_mode is None else driving_mode,

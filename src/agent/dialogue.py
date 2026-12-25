@@ -7,7 +7,7 @@ from ..assistant_nlu import (BLOCKED, INCIDENT_CUES, MODELS, OUTSIDE, PERCENT, S
                              extract_place, extract_soc, phrase)
 from ..assistant_scope import normalize
 from ..vehicles import VEHICLES
-from .tools import (compare_routes, estimate_highway, get_charge_schedule, get_station_status, get_vehicle_profile,
+from .tools import (compare_risk, compare_routes, estimate_highway, get_charge_schedule, get_station_status, get_vehicle_profile,
                     predict_energy, propose_replan, search_nearby_places, simulate_charge)
 
 TOTAL = phrase(r"tong|ca (?:chuyen|tuyen|hanh trinh)|tat ca|cong lai|het thay")
@@ -30,6 +30,11 @@ MINUTES = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:ph[uú]t|p|min)\b", r
 TIME_ONLY = re.compile(r"(?:(?:the|vay|con|neu|chi|thu|sac|trong|lay|doi sang) )*"
                        r"\d+ *(?:phut|p|min)(?: (?:thi sao|duoc khong|du khong|thoi|nhe))?")
 CHARGING = phrase("sac|nap dien")
+RISK = phrase("rui ro (?:thieu |het |tut |ve )?pin|rui ro (?:cua )?(?:lich|hanh trinh)|"
+              "nguy co (?:thieu|het|tut) pin|so sanh (?:cac )?(?:muc du phong|rui ro)|"
+              "muc du phong (?:nao|pin nao)|lich sac (?:nao )?(?:it rui ro|an toan)")
+STRATEGIES = {"balanced": phrase("can bang"), "cautious": phrase("than trong|uu tien (?:an toan|du phong)"),
+              "fast": phrase("nhanh nhat|uu tien thoi gian")}
 SPEED = re.compile(r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:km\s*/?\s*(?:h|giờ|gio)|kph)\b", re.I)
 SPEED_PAIR = re.compile(r"(?<![\d.,])(-?\d+)\s*(?:và|va|hay|với|voi|vs|so với|hoặc)\s*$", re.I)
 SPEED_ONLY = re.compile(r"(?:the |vay )?con (\d{2,3})(?: thi sao)?")
@@ -198,6 +203,16 @@ def route_question(state, context):
     if times and SPEED.search(context.question):
         return {"answer": "Hãy chọn tốc độ trong thiết lập chuyến trước khi thử thời lượng sạc."}
     if trip and trip["state"] == "active" and not times:
+        modes = [key for key, pattern in STRATEGIES.items() if pattern.search(text)]
+        if RISK.search(text) or (modes and (last.get("tool") == "compare_risk" or
+                phrase("muc du phong|phuong an can bang|phuong an than trong|chien luoc").search(text))):
+            if (SPEED.search(context.question) or vehicle and vehicle != context.vehicle.id
+                    or phrase("neu troi|gia su|tram hong|tram day").search(text)):
+                return {"answer": "Chỉ so sánh được rủi ro với cấu hình hiện tại. Hãy cập nhật chuyến trước."}
+            target = modes[0] if len(modes) == 1 else "all"
+            if not modes and phrase("dang dung|hien tai").search(text):
+                target = "current"
+            return invoke_tool(compare_risk, mode=target)
         highway = highway_question(context, text, vehicle, last)
         if highway:
             return highway

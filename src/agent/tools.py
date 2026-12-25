@@ -277,5 +277,33 @@ def estimate_highway(vehicle_id: str, speed: int, second: int | None, rain: bool
                  f'Mô phỏng {speed} km/h, {km:.1f} km cao tốc tốn khoảng {first["battery_pct"]:g}% pin, chưa tính dốc.')
 
 
-READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy, estimate_highway,
+@tool
+def compare_risk(mode: Literal["fast", "balanced", "cautious", "current", "all"], runtime: TripRuntime) -> dict:
+    """Read and explain stress replays on the current revision. Cannot stage or approve a change."""
+    context = runtime.context
+    options = context.compare_risk(context.trip)["options"]
+    current = next(o for o in options if o["selected"])
+    labels = {"fast": "Nhanh", "balanced": "Cân bằng", "cautious": "Thận trọng"}
+
+    def count(option):
+        stress = option["replay"]
+        return f'{stress["breaches"]}/{stress["trials"]}'
+
+    if mode == "all":
+        facts = [labels[o["mode"]] + " " + (count(o) if o["available"] else "không khả thi") for o in options]
+        return reply("Số lần dưới 10% pin trong mô phỏng. " + ", ".join(facts) + ". Lịch đang dùng vẫn giữ nguyên.",
+                     f'Lịch hiện tại dưới 10% pin trong {count(current)} mô phỏng. Dừng xe để so sánh.')
+    choice = current if mode == "current" else next(o for o in options if o["mode"] == mode)
+    label = labels[choice["mode"]]
+    if not choice["available"]:
+        return reply(f"{label} chưa có lịch giữ đủ 10% pin. Lịch đang dùng vẫn giữ nguyên.")
+    delta = choice["delta_min"]
+    cost = ("Thêm" if delta > 0 else "Bớt") + f" {abs(delta):g} phút" if delta else "Cùng thời gian"
+    stops = choice["stops"]
+    first = ("Ghé " + station_name(route_node(context, stops[0]["id"])) + " trước") if stops else "Đi thẳng"
+    return reply(f"{label} dưới 10% pin trong {count(choice)} mô phỏng. {first}. {cost} so với lịch hiện tại.",
+                 f"{label} dưới 10% pin trong {count(choice)} mô phỏng. {cost}.")
+
+
+READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy, estimate_highway, compare_risk,
               search_nearby_places, simulate_charge, compare_routes, propose_replan)
