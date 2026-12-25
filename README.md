@@ -17,6 +17,14 @@ Mở **http://127.0.0.1:8765**. Dừng bằng Ctrl+C. Muốn dùng cổng khác,
 
 Để bật phân loại bổ sung bằng NVIDIA, sao chép `.env.example` thành `.env`, điền `OPENROUTER_API_KEY` rồi khởi động lại server. Cấu hình dùng `nvidia/nemotron-3.5-lightning:free`. Khi thiếu khóa hoặc dịch vụ gián đoạn, chatbot dùng bộ phân loại cục bộ. [Cách giới hạn dữ liệu gửi đi](docs/model.md)
 
+## Thử dự báo tiêu hao cao tốc
+
+Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, pin **58%**, trời khô và **25 °C**. Trong **Mô phỏng cao tốc**, đổi từ **100** lên **120 km/h**. Với 85,9 km cao tốc trong dữ liệu đường, ước tính tăng từ **14,8** lên **18,4 kWh**. Tầm đi quy đổi của cả tuyến tới ngưỡng dự phòng giảm từ 98 xuống 89 km.
+
+Lập hành trình rồi hỏi **“So sánh 90 và 120 km/h trên cao tốc”** và **“Thế còn 110?”**. Trợ lý chỉ xét phần cao tốc còn lại. Hỏi thử không thay đổi lịch đã lập. Đặt lại **100 km/h, 25 °C** trước khi thử các ví dụ bên dưới.
+
+Mô hình chạy tại máy. Ảnh hưởng của tốc độ và nhiệt độ được học từ BMW i3 rồi quy đổi theo hồ sơ xe. Dự báo trên VinFast ở Việt Nam vẫn cần kiểm chứng thực địa. Lịch sạc giữ mức tiêu hao gốc làm ngưỡng tối thiểu. [Xem cách huấn luyện, sai số và giới hạn](docs/energy.md).
+
 ## Thử hội thoại nhiều lượt
 
 Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, **25% pin** và **Trời khô**, rồi lập kế hoạch. Gửi lần lượt ba câu dưới đây trong cùng chuyến.
@@ -56,6 +64,7 @@ python -B -m unittest discover -s tests -v
 python -B -m pytest -q -p no:cacheprovider
 python -B eval/quality_gate.py
 python -B eval/dialogue.py
+python -B eval/highway_gate.py
 ```
 
 | Chỉ số | Before (PoC) | After (Upgraded) |
@@ -71,6 +80,7 @@ python -B eval/dialogue.py
 - [Kiến trúc, quyền truy cập và vòng đời hành trình](docs/architecture.md)
 - [Nguồn dữ liệu, giấy phép và cách tạo snapshot](docs/DATA.md)
 - [Hồ sơ xe và dữ liệu thử cao tốc](docs/vehicles.md)
+- [Dữ liệu cảm biến, mô hình Ridge và kiểm tra theo chuyến](docs/energy.md)
 - [Đường và tiện ích quanh trạm miền Nam](docs/places.md) · [TP.HCM – Vũng Tàu](docs/vungtau.md) · [TP.HCM – Cần Thơ](docs/cantho.md) · [Đà Nẵng – Hội An](docs/central.md)
 - [Huấn luyện mô hình local](docs/model.md)
 - [Vận hành, bảo vệ dữ liệu và khôi phục](docs/operations.md)

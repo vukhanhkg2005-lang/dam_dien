@@ -1,5 +1,43 @@
 # Báo cáo quality gate · Dặm điện
 
+## Phase 2 dự báo tiêu hao cao tốc
+
+Mã kiểm tra tại `8ac47f5`, mô hình `14a7fe6eab26`. Chạy local trên Windows 11, Python 3.14.8, 12 luồng logic. Các bài đo HTTP dùng loopback và SQLite riêng, không gọi dịch vụ phân loại từ xa.
+
+### Đo sai số trên dữ liệu chạy thực
+
+[Kết quả chi tiết](../eval/highway.json) được tái tạo bằng `python -B scripts/train_highway.py --check`. Kiểm tra chéo theo chuyến BMW i3 với 61 lần giữ riêng từng chuyến. Từ 100 km/h, 141 đoạn một phút thuộc 40 chuyến có MAE **4,65 kWh/100 km**, so với **6,35** khi dùng một mức cố định và **5,11** khi dùng mức theo dải 20 km/h. MAE gộp theo chuyến lần lượt là 3,34, 5,29 và 3,60.
+
+Từ 120 km/h, chỉ có 44 đoạn của 18 chuyến. Sai số gộp theo chuyến cao hơn cách tính theo dải, 2,96 so với 2,64. Độ chính xác trên VinFast tại Việt Nam chưa được đo. [Nguồn, cách tính và phân tích độ bất định](energy.md).
+
+### Kiểm thử tích hợp trên dữ liệu bản đồ
+
+`python -B eval/highway_gate.py` kiểm tra 100 cặp điểm có hướng × 6 mẫu xe × 2 cấu hình. Có **612/1.200** trường hợp có đoạn cao tốc trong bản đồ. Trong số đó, 306 trường hợp tăng mức tiêu hao dùng để lập lịch. Tất cả 1.097 phương án đã lập qua kiểm tra độc lập từng chặng. Cả 103 trường hợp bị chặn đều không đủ dự phòng theo phép kiểm tra khả năng đi tới đích. Không phát hiện sai khác. Đây là kiểm thử tính nhất quán với ràng buộc mô phỏng.
+
+Thử VF 5 Plus từ TP.HCM tới Phan Thiết, trời khô, 25 °C, xuất phát với 58% pin. Tiêu hao trong bảng chỉ tính trên 85,9 km cao tốc. Tầm đi và lịch sạc dùng chi phí toàn tuyến có dự phòng.
+
+| Tốc độ giả định | Điện cao tốc | Tỷ lệ dung lượng | Tầm đi tới ngưỡng 10% | Lịch dừng sạc |
+| --- | ---: | ---: | ---: | --- |
+| 90 km/h | 13,29 kWh | 35,7% | 98 km | Long Khánh 33 phút |
+| 100 km/h | 14,82 kWh | 39,8% | 98 km | Long Khánh 33 phút |
+| 110 km/h | 16,51 kWh | 44,4% | 93 km | Long Thành 30 phút, Long Khánh 10 phút |
+| 120 km/h | 18,36 kWh | 49,3% | 89 km | Long Thành 25 phút, Long Khánh 18 phút |
+
+Trên web, tải lại giữ đúng cấu hình 120 km/h. Đổi sang VF 3 hạ giới hạn mô phỏng xuống 100 km/h. Chọn Chợ Bến Thành → Chợ Cần Thơ ẩn thanh tốc độ do snapshot chưa gắn nhãn cao tốc. Trợ lý tính chênh lệch 5,07 kWh giữa 90 và 120 km/h. Kiểm tra thêm câu tiếp nối “Thế còn 110?” trả 16,51 kWh và giữ nguyên lịch.
+
+### Hồi quy
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| unittest và pytest | Cùng 84/84 ca, gồm 73 ca Phase 1 |
+| `python -B eval/quality_gate.py` | PASS 14/14, mã thoát 0, Macro-F1 0,9567, schema 100%, slot 97,22% |
+| LangGraph và an toàn | Hoàn thành 96/96, vi phạm 0/126, duyệt 57/57, trả lời lái xe ≤ 24 từ 96/96 |
+| Tải và sự cố | 50/50 yêu cầu đồng thời và 6/6 sự cố liên tiếp |
+| P95 lập lịch / lập lại / hỏi đáp | 52,41 / 57,61 / 47,50 ms, mỗi nhóm 60 yêu cầu sau 5 lượt làm nóng |
+| `python -B eval/dialogue.py` | 60/60 hội thoại, 336/336 lượt khớp và giữ nguyên chuyến, 348 lần gọi công cụ |
+
+Các số đo P95 dùng bộ thử HTTP gốc để kiểm tra hồi quy. Bộ 1.200 trường hợp kiểm tra dự báo qua lớp dịch vụ. Giữ nguyên tập NLU và các ngưỡng ban đầu.
+
 ## Phase 1 nâng cấp hội thoại đa lượt và gọi công cụ
 
 Mã được kiểm tra tại `839aa39`. Chạy từ thư mục gốc, dùng Python 3.14.8 trên Windows 11, AMD Ryzen 5 5600H, 12 luồng logic. Máy chủ thử nghiệm lắng nghe loopback, dùng SQLite tạm và bộ phân loại cục bộ. Không gọi OpenRouter.

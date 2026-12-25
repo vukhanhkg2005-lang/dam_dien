@@ -17,6 +17,8 @@ Cột cuối bằng 60% dung lượng pin chia thời gian công bố. Planner l
 
 ## So sánh tiêu hao qua chu trình thử
 
+Các mức dưới đây là tham chiếu gốc. Khi người dùng chọn tốc độ và nhiệt độ, [mô hình dự báo](energy.md) điều chỉnh phần cao tốc theo tỷ lệ so với mốc 100 km/h, 25 °C. Lịch sạc chỉ tăng mức sử dụng pin nếu dự báo cao hơn tham chiếu.
+
 | Xe, thị trường Canada, năm mẫu 2024 | Đô thị (kWh/100 km) | Cao tốc (kWh/100 km) | Chênh lệch |
 | --- | ---: | ---: | ---: |
 | VinFast VF 8 Eco | 26,4 | 29,5 | +11,7% |

@@ -15,6 +15,12 @@ Dặm điện chạy trên HTTP loopback, SQLite và planner số học. Trạng
 
 `human_approval_interrupt` dừng bằng `interrupt()`. Chỉ chủ chuyến có revision đúng mới được gửi `Command(resume=...)`. TripStore ghi quyết định một lần và chỉ áp dụng kết quả khớp revision cùng fingerprint. Khi tiến trình dừng giữa lúc duyệt và commit, lần chạy sau tiếp tục checkpoint hoặc đối chiếu kết quả đã ghi của quyết định đó. Sự cố mới vô hiệu hóa đề xuất cũ. Tài xế có thể giữ kế hoạch trước khi chỉ thử chỉnh sạc và điều kiện vẫn hợp lệ. Reload và restart giữ trạng thái. Phiên có chủ sở hữu khác nhận 404. [LangGraph Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) · [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 
+### Dự báo tiêu hao trên cao tốc
+
+`POST /api/preview` và `POST /api/trips` nhận thêm `highway_kmh` là số nguyên 80–120 (VF 3 tối đa 100), kèm `ambient_c` tùy chọn trong 5–32 °C, mặc định 25. Cần chọn mẫu xe khi mô phỏng. Không gửi tốc độ thì dùng hồ sơ cũ. Chỉ máy chủ tính và lưu trường `highway`. Kết quả xem trước có `ml_available` và `highway` bằng null nếu không áp dụng. Web chờ kết quả xem trước đúng cấu hình mới cho phép lập chuyến.
+
+TripStore lưu phiên bản, tốc độ, nhiệt độ, hệ số và dự báo theo chuyến. `Trips.vehicle_for` dựng lại mức tiêu hao cao tốc đã áp dụng cho planner và validator từ hệ số lưu trong chuyến. Khi đổi mô hình trên đĩa, lịch cũ vẫn dùng hệ số đó. Công cụ so sánh từ chối khi phiên bản mô hình khác. Nếu thiếu mô hình hoặc sai checksum, yêu cầu mô phỏng mới trả 503. Web hiển thị cảnh báo và dùng hồ sơ gốc sau khi lấy lại bản xem trước. [Cách tính và mức dự phòng](energy.md).
+
 ### Hội thoại và quyền gọi công cụ
 
 `POST /api/ask` nhận `text` cùng các trường tùy chọn `trip_id`, `revision` và `driving_mode`. Web gửi phiên bản đã hiển thị. Sau khi kiểm tra chủ chuyến, máy chủ tạo ngữ cảnh dùng riêng cho yêu cầu. Với câu hỏi cần tính toán, `tool_planner_node` tạo lệnh có kiểu trong `AIMessage.tool_calls`. LangGraph `ToolNode` thực thi công cụ bằng `ToolRuntime` do máy chủ cấp. Trình duyệt không được chỉ định lệnh gọi.
@@ -23,6 +29,7 @@ Dặm điện chạy trên HTTP loopback, SQLite và planner số học. Trạng
 | --- | --- |
 | `get_vehicle_profile`, `get_station_status` | Đọc hồ sơ xe và tình trạng trạm giả lập trên tuyến. |
 | `get_charge_schedule`, `predict_energy` | Phân biệt một lần sạc với cả chuyến. Tính lại khi tài xế giả định đổi xe, mức pin hoặc thời tiết. |
+| `estimate_highway` | So sánh tối đa hai tốc độ trên phần cao tốc còn lại từ checkpoint. Từ chối tạo thẻ thay đổi lịch nếu câu hỏi thử đồng thời tốc độ và số phút sạc. |
 | `simulate_charge`, `compare_routes` | Dùng cùng phép tính với thanh chỉnh thời lượng. Xét 5–120 phút tại lần sạc trước trạm cuối, xếp hạng theo tổng thời gian còn lại. |
 | `search_nearby_places` | Lọc địa điểm theo hoạt động và thời gian sạc, gồm cả lượt đi và về. |
 | `propose_replan` | Mô phỏng sự cố trên bản sao chuyến và trạng thái trạm. |
