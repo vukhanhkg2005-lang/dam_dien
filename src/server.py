@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .openrouter import load_openrouter
+from .manuals.search import get_index
 from .trips import Problem, Trips, fields
 from .routes import Routes
 from .vehicles import VEHICLES
@@ -178,12 +179,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default=8765, type=int)
     parser.add_argument("--slot", default="main", type=str)
+    parser.add_argument("--offline", action="store_true", help="disable the remote intent provider")
     args = parser.parse_args()
     if not SLOT.fullmatch(args.slot):
         parser.error("invalid local database slot")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        index = get_index()
+        LOG.info("manuals=%s passages=%d", "hybrid" if index.vectors else "bm25", len(index.chunks))
+    except (ValueError, OSError):
+        LOG.warning("manuals=unavailable")
     with serve(args.port, ROOT / ".local" / (args.slot + ".sqlite3"),
-               intent_router=load_openrouter(ROOT / ".env")) as server:
+               intent_router=None if args.offline else load_openrouter(ROOT / ".env")) as server:
         print(f"http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
 

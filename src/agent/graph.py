@@ -18,6 +18,7 @@ from ..assistant_nlu import extract
 from ..assistant_scope import normalize, question_cues
 from ..highway import Curve
 from ..intent import HOLD, render_answer
+from ..manuals.answer import resolve
 from ..vehicles import Vehicle
 from .dialogue import invoke_tool, route_question
 from .safety import validate_plan
@@ -48,6 +49,9 @@ class AgentState(TypedDict, total=False):
     extraction: dict
     messages: list
     selected_tool: dict
+    manual: dict | None
+    sources: list[dict]
+    retrieval: str | None
     visit_category: str | None
     trial_result: dict
     review: dict
@@ -138,8 +142,11 @@ def after_validation(state: AgentState):
 def intent_router_node(state: AgentState, runtime: Runtime[RequestContext]):
     context = runtime.context
     active = context.trip and context.trip["state"] in ("active", "pending")
-    remote = context.remote if active and not state["driving_mode"] else None
-    return {"extraction": extract(context.question, remote=remote)}
+    history = state.get("conversation_history", [])
+    manual = resolve(normalize(context.question), history[-1] if history else {},
+                     context.vehicle.id if context.vehicle else None)
+    remote = context.remote if active and not state["driving_mode"] and not manual else None
+    return {"extraction": extract(context.question, remote=remote), "manual": manual}
 
 
 @traced
@@ -224,6 +231,7 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
     label = state["extraction"]["intent"]
     turn = {"intent": label}
     review = None
+    citations = {}
     if state.get("messages"):
         message = state["messages"][-1]
         output = json.loads(message.content) if message.status == "success" else None
@@ -232,6 +240,8 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
         if result:
             answer = result["short" if state["driving_mode"] else "answer"]
             turn.update(state["selected_tool"])
+            if turn["tool"] == "lookup_manual":
+                citations = {"sources": result.get("sources", []), "retrieval": result.get("retrieval")}
             if result.get("review"):
                 turn["window"] = result["review"]["edit"]["minutes"]
             if not state["driving_mode"]:
@@ -250,7 +260,7 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
     if state["driving_mode"] and len(answer.split()) > DRIVING_WORD_LIMIT:
         answer = "Hãy dừng xe ở nơi an toàn để xem chi tiết hành trình."
     history = state.get("conversation_history", [])
-    return {"answer": answer, "review": review, "conversation_history": [*history[-5:], turn]}
+    return {"answer": answer, "review": review, "conversation_history": [*history[-5:], turn], **citations}
 
 
 @traced

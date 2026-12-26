@@ -303,6 +303,8 @@ class Trips:
         if trip:
             self.store.remember_turn(owner, trip, history, result["driving_mode"], result["conversation_history"][-1])
         reply = {"answer": result["answer"]}
+        if result.get("sources"):
+            reply.update(sources=result["sources"], retrieval=result["retrieval"])
         if result.get("review"):
             reply["review"] = result["review"]
         return reply

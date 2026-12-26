@@ -8,7 +8,7 @@ from ..assistant_nlu import (BLOCKED, INCIDENT_CUES, MODELS, OUTSIDE, PERCENT, S
 from ..assistant_scope import normalize
 from ..vehicles import VEHICLES
 from .tools import (compare_risk, compare_routes, estimate_highway, get_charge_schedule, get_station_status, get_vehicle_profile,
-                    predict_energy, propose_replan, search_nearby_places, simulate_charge)
+                    lookup_manual, predict_energy, propose_replan, search_nearby_places, simulate_charge)
 
 TOTAL = phrase(r"tong|ca (?:chuyen|tuyen|hanh trinh)|tat ca|cong lai|het thay")
 PROFILE = phrase(r"dung luong|bao nhieu kwh|pin may kwh|thong so|ho so xe|cong suat sac")
@@ -202,6 +202,8 @@ def route_question(state, context):
     times = charge_times(context.question)
     if times and SPEED.search(context.question):
         return {"answer": "Hãy chọn tốc độ trong thiết lập chuyến trước khi thử thời lượng sạc."}
+    if manual := state.get("manual"):
+        return manual if "answer" in manual else invoke_tool(lookup_manual, **manual)
     if trip and trip["state"] == "active" and not times:
         modes = [key for key, pattern in STRATEGIES.items() if pattern.search(text)]
         if RISK.search(text) or (modes and (last.get("tool") == "compare_risk" or

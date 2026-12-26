@@ -6,6 +6,7 @@ from langgraph.prebuilt import ToolRuntime
 from pydantic import Field
 
 from ..planner import station_feed
+from ..manuals.answer import lookup
 from ..vehicles import VEHICLES
 
 TripRuntime = ToolRuntime[Any, dict]
@@ -27,6 +28,12 @@ def scheduled_stop(plan, station_id):
 
 def route_node(context, station_id):
     return next((node for node in context.route["nodes"] if node["id"] == station_id), None)
+
+
+@tool
+def lookup_manual(vehicle_id: str | None, field: str, runtime: TripRuntime) -> dict:
+    """Find a supported, cited manufacturer statement. Cannot modify a trip."""
+    return reply(**lookup(runtime.context.question, vehicle_id, field))
 
 
 @tool
@@ -306,4 +313,4 @@ def compare_risk(mode: Literal["fast", "balanced", "cautious", "current", "all"]
 
 
 READ_TOOLS = (get_vehicle_profile, get_station_status, get_charge_schedule, predict_energy, estimate_highway, compare_risk,
-              search_nearby_places, simulate_charge, compare_routes, propose_replan)
+              search_nearby_places, simulate_charge, compare_routes, propose_replan, lookup_manual)
