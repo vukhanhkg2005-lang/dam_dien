@@ -64,10 +64,10 @@ class Index:
                 fused = fuse(sparse[:10], dense[:10])
                 shortlist = fused[:2]
                 if shortlist:
-                    # Dense retrieval uses full passages. Compare the short FAQ headings
-                    # to the original question so query expansion cannot bias the cross-encoder.
-                    headings = [self.chunks[i].heading for i in shortlist]
-                    scores = self.vectors.rerank(text, headings)
+                    # Include the leading clause for names and units, without feeding
+                    # expanded keywords back to the cross-encoder as user input.
+                    snippets = [" ".join(self.chunks[i].passage.split()[:20]) for i in shortlist]
+                    scores = self.vectors.rerank(text, snippets)
                     ranked = sorted(shortlist, key=dict(zip(shortlist, scores, strict=True)).get, reverse=True)
                     return Hits("hybrid", tuple(self.chunks[i] for i in ranked + fused[len(shortlist):]),
                                 ids(sparse), ids(dense), ids(fused))
