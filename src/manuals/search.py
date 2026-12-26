@@ -46,9 +46,9 @@ class Index:
         df = Counter(t for c in self.counts for t in c)
         self.idf = {t: log(1 + (len(chunks) - f + 0.5) / (f + 0.5)) for t, f in df.items()}
 
-    def search(self, text, vehicle):
+    def search(self, text, vehicle, *, expansion=""):
         scope = {i for i, c in enumerate(self.chunks) if "*" in c.cars or vehicle in c.cars}
-        terms = sorted(set(tokens(text)) & self.idf.keys())
+        terms = sorted(set(tokens(text + " " + expansion)) & self.idf.keys())
 
         def bm25(i):
             freq = self.counts[i]
@@ -64,7 +64,10 @@ class Index:
                 fused = fuse(sparse[:10], dense[:10])
                 shortlist = fused[:2]
                 if shortlist:
-                    scores = self.vectors.rerank(text, [self.chunks[i].passage for i in shortlist])
+                    # Dense retrieval uses full passages. Compare the short FAQ headings
+                    # to the original question so query expansion cannot bias the cross-encoder.
+                    headings = [self.chunks[i].heading for i in shortlist]
+                    scores = self.vectors.rerank(text, headings)
                     ranked = sorted(shortlist, key=dict(zip(shortlist, scores, strict=True)).get, reverse=True)
                     return Hits("hybrid", tuple(self.chunks[i] for i in ranked + fused[len(shortlist):]),
                                 ids(sparse), ids(dense), ids(fused))

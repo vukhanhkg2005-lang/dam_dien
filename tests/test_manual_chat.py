@@ -65,6 +65,13 @@ class ManualChatTest(unittest.TestCase):
         self.index.side_effect = ValueError("corrupt document")
         self.assertNotIn("sources", self.chat("VF8 sạc DC tối đa bao nhiêu?"))
 
+    def test_charger_ports_require_exact_rating(self):
+        for rating in ("120kW", "150 kW", "150kw"):
+            self.assertIn("hai cổng", self.chat(f"Trụ {rating} có mấy cổng sạc?")["answer"])
+        self.assertIn("một cổng", self.chat("Trụ DC 250KW có bao nhiêu cổng?")["answer"])
+        for rating in ("60 kW", "1150 kW", "120,5 kW", "2500 kW"):
+            self.assertNotIn("sources", self.chat(f"Trụ {rating} có mấy cổng sạc?"))
+
     def test_driver_and_no_trip(self):
         for text, ref in [("Làm sao bảo quản pin thuê?", "faq-storage"),
                           ("Đèn bộ sạc nháy đỏ báo lỗi", "batt-red"),

@@ -31,8 +31,7 @@ class Encoder:
         options.intra_op_num_threads = 5
         options.inter_op_num_threads = 1
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        options.add_session_config_entry("session.disable_prepacking", "1")
-        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self.model = ort.InferenceSession(str(root / "onnx/model_int8.onnx"), sess_options=options,
                                           providers=["CPUExecutionProvider"])
 

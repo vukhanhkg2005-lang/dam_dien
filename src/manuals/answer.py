@@ -134,14 +134,15 @@ def lookup(question, vehicle_id, field):
     topic, expansion, condition = FIELDS[field]
     text = normalize(question)
     if field == "ports":
-        power = phrase("120|150|250").search(text)
-        if not power:
+        ratings = re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*kw\b", question, re.I)
+        if not ratings:
             return {"answer": "Bạn muốn hỏi số cổng của trụ công suất bao nhiêu kW?"}
-        condition = power[0]
+        if len(ratings) != 1 or ratings[0] not in ("120", "150", "250"):
+            return {"answer": UNKNOWN}
+        condition = ratings[0]
     if field == "peak" and vehicle_id in ("vf9", "vf9plus"):
         topic = "missing"
-    query = f"{question} {vehicle_id or ''} {expansion}"
-    hits = get_index().search(query, vehicle_id)
+    hits = get_index().search(question, vehicle_id, expansion=expansion)
     for chunk in hits.ranked[:6]:
         if chunk.topic != topic or condition not in normalize(chunk.passage):
             continue
