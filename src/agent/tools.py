@@ -31,9 +31,10 @@ def route_node(context, station_id):
 
 
 @tool
-def lookup_manual(vehicle_id: str | None, field: str, runtime: TripRuntime) -> dict:
+def lookup_manual(vehicle_id: str | None, field: str, runtime: TripRuntime,
+                  references: list[str] | None = None) -> dict:
     """Find a supported, cited manufacturer statement. Cannot modify a trip."""
-    return reply(**lookup(runtime.context.question, vehicle_id, field))
+    return reply(**lookup(runtime.context.question, vehicle_id, field, references))
 
 
 @tool

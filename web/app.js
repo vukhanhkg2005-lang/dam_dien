@@ -633,9 +633,12 @@ function displayTurn(text, result) {
   if (!focused && result.sources?.length) {
     const refs = element("div", undefined, "manual-sources");
     refs.append(element("span", "Nguồn"));
+    const sections = new Set();
     for (const source of result.sources) {
       const link = manualLink(source);
-      if (link) refs.append(link);
+      if (!link || sections.has(link.href + "#" + source.section)) continue;
+      sections.add(link.href + "#" + source.section);
+      refs.append(link);
     }
     if (refs.childElementCount > 1) turn.append(refs);
   }

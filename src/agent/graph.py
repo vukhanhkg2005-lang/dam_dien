@@ -242,6 +242,8 @@ def response_synthesizer_node(state: AgentState, runtime: Runtime[RequestContext
             turn.update(state["selected_tool"])
             if turn["tool"] == "lookup_manual":
                 citations = {"sources": result.get("sources", []), "retrieval": result.get("retrieval")}
+                if citations["sources"]:
+                    turn["references"] = [item["id"] for item in citations["sources"]]
             if result.get("review"):
                 turn["window"] = result["review"]["edit"]["minutes"]
             if not state["driving_mode"]:

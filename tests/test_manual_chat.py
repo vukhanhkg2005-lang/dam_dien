@@ -72,6 +72,23 @@ class ManualChatTest(unittest.TestCase):
         for rating in ("60 kW", "1150 kW", "120,5 kW", "2500 kW"):
             self.assertNotIn("sources", self.chat(f"Trụ {rating} có mấy cổng sạc?"))
 
+    def test_two_facts_stay_scoped_and_cited(self):
+        for question, evidence in (
+            ("Cho biết công suất sạc AC và DC của VF8", ["vf8-base-ac", "vf8-base-peak"]),
+            ("VF 7 Plus dùng loại trụ nào và sạc tối đa mấy kW?", ["power-large", "vf7-plus-peak"]),
+            ("VF 6 sạc DC tối đa bao nhiêu và mất bao lâu từ 10% lên 70%?",
+             ["vf6-base-peak", "vf6-base-duration"]),
+        ):
+            result = self.chat(question)
+            self.assertEqual([s["id"] for s in result["sources"]], evidence)
+            self.assertEqual(self.chat("Cho tôi xem nguồn")["sources"], result["sources"])
+            self.assertNotIn("review", result)
+            self.assertLessEqual(len(self.chat(question, True)["answer"].split()), 24)
+        for question in ("VF3 sạc AC và DC bao nhiêu kW?", "VF7 nhận tối đa mấy kW và sạc 10–70% mấy phút?",
+                         "VF 8 sạc DC từ 25% lên 85% bao lâu?", "VF 8 sạc AC từ 10 tới 70 mất bao lâu?"):
+            self.assertNotIn("sources", self.chat(question))
+        self.assertEqual(self.service.get("owner", self.trip_id), self.initial)
+
     def test_driver_and_no_trip(self):
         for text, ref in [("Làm sao bảo quản pin thuê?", "faq-storage"),
                           ("Đèn bộ sạc nháy đỏ báo lỗi", "batt-red"),
