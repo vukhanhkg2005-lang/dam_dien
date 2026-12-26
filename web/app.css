@@ -171,6 +171,10 @@ body.drive .charge-tuner{display:none}
 .chat-turn p{margin:0;max-width:min(86%,68ch);line-height:1.5;padding:10px 15px}
 .chat-question{justify-self:end;background:#22262b;color:#f0f2f4;border-radius:16px 16px 3px 16px}
 .chat-turn .answer{justify-self:start;border-radius:16px 16px 16px 3px}
+.manual-sources{grid-column:1/-1;display:flex;align-items:baseline;gap:5px 10px;flex-wrap:wrap;margin:0 6px 3px;font-size:.85rem;line-height:1.5;color:#beb9ae}
+.manual-link{color:#f5d69f;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#887555;padding-block:4px}
+.manual-link:hover,.manual-link:focus-visible{color:#fff;text-decoration-color:currentColor}
+body.drive .manual-sources{display:none}
 #chat-draft{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#152019;border:1px solid #39563f;border-radius:12px;padding:16px}
 #draft-title{color:#b7e79c}
 #draft-detail{margin:4px 0 0;color:#d2dcd2;line-height:1.45;font-size:.92rem}

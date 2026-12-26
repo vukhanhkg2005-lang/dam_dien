@@ -588,25 +588,37 @@ function clearConversation() {
 function suggestQuestions() {
   const list = byId("suggestions");
   list.replaceChildren();
-  list.hidden = focused || trip?.state !== "active";
+  list.hidden = focused || Boolean(trip && trip.state !== "active");
   if (list.hidden) return;
-  const stops = trip.active.stops.length;
-  const prompts = ["Đến đích còn bao nhiêu pin?"];
-  prompts.push("So sánh rủi ro thiếu pin");
-  if (trip.highway) prompts.push(trip.vehicle_id === "vf3" ?
+  const stops = trip?.active.stops.length;
+  const prompts = trip ? ["Đến đích còn bao nhiêu pin?", "So sánh rủi ro thiếu pin"] : ["Bảo quản pin thế nào?"];
+  if (trip?.highway) prompts.push(trip.vehicle_id === "vf3" ?
     "So sánh 80 và 100 km/h trên cao tốc" : "So sánh 90 và 120 km/h trên cao tốc");
   if (stops) prompts.push("Tổng thời gian sạc?", "Lúc sạc ăn gì?");
   if (stops > 1) prompts.push("So sánh sạc 10 và 25 phút");
-  if (!stops) prompts.push(trip.weather === "rain" ? "Nếu trời khô thì sao?" : "Nếu trời mưa thì sao?");
+  if (trip && !stops) prompts.push(trip.weather === "rain" ? "Nếu trời khô thì sao?" : "Nếu trời mưa thì sao?");
+  const spec = "Xe này sạc DC tối đa bao nhiêu kW?";
+  prompts.push(spec);
   for (const prompt of prompts) {
     const button = element("button", prompt, "quiet");
     button.type = "button";
     button.addEventListener("click", () => {
-      byId("question").value = prompt;
+      byId("question").value = !trip && prompt === spec
+        ? prompt.replace("Xe này", vehicleGarage.selected().toUpperCase()) : prompt;
       byId("ask").requestSubmit();
     });
     list.append(button);
   }
+}
+
+function manualLink(source) {
+  if (!source || !/^https:\/\/vinfastauto\.com\/vn_vi\/[a-z0-9/-]+$/.test(source.url)) return null;
+  const link = element("a", source.title + " · " + source.section + " ↗", "manual-link");
+  link.href = source.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", "Mở nguồn trong thẻ mới, " + source.title + ", " + source.section);
+  return link;
 }
 
 function displayTurn(text, result) {
@@ -618,6 +630,15 @@ function displayTurn(text, result) {
   const answer = element("p", result.answer, "answer");
   answer.id = "answer";
   turn.append(answer);
+  if (!focused && result.sources?.length) {
+    const refs = element("div", undefined, "manual-sources");
+    refs.append(element("span", "Nguồn"));
+    for (const source of result.sources) {
+      const link = manualLink(source);
+      if (link) refs.append(link);
+    }
+    if (refs.childElementCount > 1) turn.append(refs);
+  }
   log.hidden = false;
   log.append(turn);
   while (log.childElementCount > 6) log.firstElementChild.remove();
@@ -660,7 +681,7 @@ byId("ask").addEventListener("submit", e => {
     if (trip) Object.assign(body, {trip_id: trip.id, revision: trip.revision});
     renderDraft(null);
     const submit = byId("ask").querySelector("button");
-    submit.textContent = "Đang tính…";
+    submit.textContent = "Đang tra cứu…";
     try {
       const result = await request("/api/ask", body);
       if (body.driving_mode !== focused) return;
@@ -680,6 +701,7 @@ act(async () => {
   nodes = new Map(regions.flatMap(r => r.nodes.map(n => [n.id, n])));
   for (const r of regions) byId("region").add(new Option(r.name, r.id));
   vehicleGarage.init(vehicles);
+  suggestQuestions();
   setEndpoints();
   const id = remembered();
   if (id) {
