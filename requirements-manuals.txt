@@ -1,0 +1,5 @@
+# Optional local dense retrieval and reranking. Python 3.12+.
+numpy==2.5.4
+tokenizers==0.23.3
+onnxruntime==1.31.1
+qdrant-client==1.21.0
