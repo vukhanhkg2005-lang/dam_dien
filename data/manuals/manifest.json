@@ -1,0 +1,49 @@
+{
+  "reviewed": "2026-12-26",
+  "files": {
+    "batt.md": {
+      "sha256": "aca20dc3bc9a3cf8215130eb4c60a1d323c597f0029e481f5e59f74bb898f59a",
+      "chunks": 5
+    },
+    "faq.md": {
+      "sha256": "86b1d0dba6177eb21591310ae694f91d3b884398df04ab37bf6f74518841dca4",
+      "chunks": 5
+    },
+    "ports.md": {
+      "sha256": "7c85734345ea2ef2c1a651430b8f31ac82ab35afd692e04b2bb8067668da149a",
+      "chunks": 1
+    },
+    "power.md": {
+      "sha256": "aa80baaa685287f353e7afa31162629e71440445662b243a714cb0892fe7c1a1",
+      "chunks": 6
+    },
+    "vf3.md": {
+      "sha256": "fb7bde25b14ed1d835f255c3a6a218d8647931e559f9236cc6ea4dd47fd0a247",
+      "chunks": 4
+    },
+    "vf5.md": {
+      "sha256": "614cc86f1859f89795b6becee83cef1365262e93ff911bc3ed16b5841c9190c5",
+      "chunks": 5
+    },
+    "vf6.md": {
+      "sha256": "2080ba1b1089e08a386d426da5f65d6f217e9697910c4c944d0db14fabe6473e",
+      "chunks": 10
+    },
+    "vf7.md": {
+      "sha256": "ebb936a419ca5dc5ec96848886a8e603ee5f61b65b9fcb79bf3398645bb6495f",
+      "chunks": 12
+    },
+    "vf8.md": {
+      "sha256": "9730da182aaefc4803772f9d7761f9c1dd90cacf98685ac56b9332bf90107bd1",
+      "chunks": 10
+    },
+    "vf9.md": {
+      "sha256": "caf76fc7407c79eafda30349cced25102f27d4729b7c3426061cd43d261f0545",
+      "chunks": 8
+    },
+    "vf9faq.md": {
+      "sha256": "b8d0bd625a0044337d124213f7617c5e8a73312d44e93035578e9df2cbca87e2",
+      "chunks": 1
+    }
+  }
+}
