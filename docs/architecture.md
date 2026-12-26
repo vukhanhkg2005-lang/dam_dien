@@ -40,6 +40,7 @@ TripStore giữ mức đã duyệt trong `risk`. Chuyến chưa chọn chiến l
 | Công cụ | Phạm vi |
 | --- | --- |
 | `get_vehicle_profile`, `get_station_status` | Đọc hồ sơ xe và tình trạng trạm giả lập trên tuyến. |
+| `lookup_manual` | Tra tối đa hai dữ kiện có nguồn từ [tài liệu VinFast](manuals.md). Không thay đổi xe, lịch sạc, trạng thái trụ hoặc quyền duyệt. |
 | `get_charge_schedule`, `predict_energy` | Phân biệt một lần sạc với cả chuyến. Tính lại khi tài xế giả định đổi xe, mức pin hoặc thời tiết. |
 | `estimate_highway` | So sánh tối đa hai tốc độ trên phần cao tốc còn lại từ checkpoint. Từ chối tạo thẻ thay đổi lịch nếu câu hỏi thử đồng thời tốc độ và số phút sạc. |
 | `compare_risk` | Đọc cùng kết quả với bảng so sánh, giải thích tổng số lần thiếu pin, trạm đầu và thời gian tăng giảm. Không tạo đề xuất hoặc duyệt. |
@@ -52,6 +53,12 @@ Nếu câu hỏi gồm thử lịch và tìm tiện ích, `plan_visit_node` ch�
 Trả về `answer` và có thể kèm `review` cho lịch thử an toàn. Thẻ nháp chứa `edit` gồm `revision`, `station_id`, `minutes`. Sau khi tài xế bấm **Xem và duyệt**, `POST /api/trips/{id}/charge` kiểm tra lại cả ba trường, tính lại và mở bước chờ duyệt. Chỉ `/decision` mới giải quyết bước chờ. Phiên bản cũ trả 409.
 
 TripStore lưu chế độ gần nhất và tối đa sáu lượt gồm nhãn ý định, tên công cụ chính, tham số đã chuẩn hóa và thời lượng được chọn nếu có. Khi ghi, máy chủ kiểm tra lại chủ chuyến, phiên bản chuyến và lịch sử đã đọc. Đổi phiên bản sẽ xóa ngữ cảnh cũ. Văn bản câu hỏi chỉ nằm trong bộ nhớ của yêu cầu và trang đang mở. Trace JSON ghi tên node, công cụ, trạng thái, thời gian, số vòng tính và trạng thái duyệt. Trace không chứa tham số, mã chuyến hay nội dung hội thoại.
+
+### Tra cứu có nguồn
+
+Nhánh tài liệu nhận câu hỏi gốc qua ngữ cảnh tạm thời. Lệnh gọi chỉ mang phiên bản xe, trường cần tra và mã nguồn của lượt trước nếu người dùng hỏi lại. Chỉ mục thuộc tiến trình, dùng chung các đoạn tài liệu công khai. Hội thoại từng chuyến nằm trong TripStore, tách khỏi chỉ mục và checkpoint duyệt. Chế độ lái xe chỉ hiển thị phần trả lời ngắn.
+
+Máy chủ lọc theo phiên bản, kết hợp BM25 và BGE-M3 qua RRF, xếp hạng lại bằng BGE-reranker, kiểm tra bằng chứng rồi trả `answer`, `sources` và `retrieval`. Mỗi nguồn có `id`, `title`, `section`, `url`. Khi không có bằng chứng phù hợp, phản hồi không kèm nguồn. Lịch sạc, dự báo pin và diễn tập sự cố vẫn do các công cụ hành trình tính. Gate [tra cứu](../eval/manual_gate.py) chạy riêng và báo lỗi nếu thiếu mô hình.
 
 ## 2. Intent, slot và quality gate
 

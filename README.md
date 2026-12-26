@@ -17,6 +17,23 @@ Mở **http://127.0.0.1:8765**. Dừng bằng Ctrl+C. Muốn dùng cổng khác,
 
 Để bật phân loại bổ sung bằng NVIDIA, sao chép `.env.example` thành `.env`, điền `OPENROUTER_API_KEY` rồi khởi động lại server. Cấu hình dùng `nvidia/nemotron-3.5-lightning:free`. Khi thiếu khóa hoặc dịch vụ gián đoạn, chatbot dùng bộ phân loại cục bộ. [Cách giới hạn dữ liệu gửi đi](docs/model.md)
 
+## Tra tài liệu xe và xem nguồn
+
+Chọn xe và bấm **Xe này sạc DC tối đa bao nhiêu kW?**. Khi đã lập chuyến, thử hỏi “VF 8 sạc AC và DC tối đa bao nhiêu?”, “Còn VF 9?”, “Nguồn đâu?”. Bên dưới câu trả lời có liên kết và tên mục trong tài liệu hãng. Nếu chưa có số liệu, chatbot nêu rõ phần còn thiếu. Bật chế độ lái xe để ẩn đường dẫn và rút gọn câu trả lời.
+
+Bản cơ bản dùng BM25. Để chạy thêm BGE-M3, Qdrant và BGE-reranker trên CPU, dùng môi trường ảo ở trên với Python 3.12+ và tải một lần khoảng 1,17 GB. Dừng server trước khi kiểm thử để tránh nạp trùng mô hình.
+
+```powershell
+python -m pip --cache-dir .local/pip-cache install -r requirements-manuals.txt
+python -B scripts/verify_manuals.py
+python -B scripts/fetch_manual_models.py
+python -B scripts/build_manual_index.py
+python -B eval/manual_gate.py
+python -B -m src.server --offline --slot phase4-review
+```
+
+Mở [bản local](http://127.0.0.1:8765/). `--offline` tắt OpenRouter. [Xem nguồn, cách cập nhật và giới hạn tra cứu](docs/manuals.md).
+
 ## Thử so sánh mức dự phòng
 
 Chọn **TP.HCM → Phan Thiết**, **VF 5 Plus**, pin **58%**, trời khô, 100 km/h và 25 °C. Lập kế hoạch, rồi bấm **So sánh lịch sạc** dưới thông tin chuyến.

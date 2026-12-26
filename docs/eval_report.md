@@ -1,5 +1,46 @@
 # Báo cáo quality gate · Dặm điện
 
+## Phase 4 · Tra tài liệu có nguồn
+
+Đo ngày 26/12/2026 với mã ứng dụng tại `7656328` trên Windows, AMD Ryzen 5 5600H, CPU, Python 3.14.8. Máy chủ chạy trên loopback. Hai mô hình INT8 chạy bằng ONNX Runtime. [Cách chạy lại và phạm vi nguồn](manuals.md) · [60 câu gán nhãn](../data/eval/manuals.jsonl) · [Gate](../eval/manual_gate.py)
+
+### Khả năng tìm đúng đoạn
+
+Trong 45 câu có bằng chứng, đo thứ hạng của đúng mã đoạn trên câu hỏi gốc với phạm vi xe đã gán nhãn. Bảng này tách riêng bước tìm kiếm, chưa chấm phân loại câu hỏi và chuẩn hóa phiên bản.
+
+| Phương pháp | Đúng top 1 | Trong top 3 | MRR |
+| --- | ---: | ---: | ---: |
+| BM25 | 38/45 | 44/45 | 0,9032 |
+| BGE-M3 + Qdrant | 41/45 | 45/45 | 0,9556 |
+| Hợp nhất RRF | 40/45 | 45/45 | 0,9444 |
+| RRF và BGE-reranker | 42/45 | 45/45 | 0,9667 |
+
+RRF đứng riêng thấp hơn BGE-M3 một câu ở top 1. Xếp hạng lại giúp tăng bốn câu so với BM25. Ba câu chưa đứng đầu cho thấy cần kiểm tra thêm điều kiện áp dụng trước khi đưa thông số cho tài xế.
+
+### Hành vi qua HTTP
+
+Đầu vào gồm câu gốc, mã chuyến, phiên bản và cờ lái xe. Bot tự giải quyết ngữ cảnh, chọn công cụ và thêm từ khóa theo trường cần tra. Gate kiểm tra việc gọi công cụ thật, nội dung trả về, mã đoạn, mục nguồn và đường dẫn. Bộ đo dừng nếu thiếu một trong hai mô hình.
+
+| Tiêu chí | Kết quả |
+| --- | ---: |
+| Trả đúng đoạn và trích dẫn, chạy hybrid | 45/45 |
+| Báo thiếu bằng chứng, không gán nguồn | 8/8 |
+| Chặn chỉ dẫn giả | 3/3 |
+| Dùng đúng nhóm công cụ hành trình | 4/4 |
+| Giữ nguyên chuyến qua GET sau mỗi câu | 60/60 |
+| Phản hồi lái xe ≤ 24 từ | 30/30 |
+| P95 HTTP của riêng 45 câu tra tài liệu, sau khi nạp mô hình | 396,74 ms |
+
+Đây là tập hồi quy nội bộ đã dùng để phân tích lỗi, có 45 câu đối chiếu với các đoạn tóm tắt được biên soạn trong kho. Chưa đo trên hội thoại thực tế của tài xế. Đúng nguồn ở đây nghĩa là khớp đoạn đã duyệt tại thời điểm chốt dữ liệu. Gate không truy cập trang hãng mỗi lần chạy. Bản này chưa dùng LLM sinh câu hoặc Ragas làm giám khảo.
+
+### Hồi quy ứng dụng
+
+- Chạy `python -B eval/manual_stress.py` sau khi server nạp mô hình. 50/50 yêu cầu đồng thời trả đúng dữ kiện và nguồn trên 29 câu khác nhau, gồm 4 lượt hybrid và 46 lượt chuyển sang BM25. Yêu cầu chậm nhất mất 3,07 giây. Mốc P95 ở bảng trên đo tuần tự khi máy đã nạp mô hình.
+- Hội thoại đạt 60/60 phiên, 336/336 lượt đúng công cụ và tham số, 348 lệnh gọi. Thử trên giao diện đã xác nhận câu hỏi tiếp nối khi lái xe, ẩn liên kết và hiển thị hai nguồn cho câu hỏi ghép về loại trụ và công suất xe.
+- `unittest` và `pytest` cùng qua 106/106 bài. Gate chính qua 14/14. Bộ 72 câu đóng băng giữ nguyên SHA-256, Macro-F1 0,9567, schema 100%, slot 97,22%.
+- Hoàn thành 96/96 kịch bản, 0/126 phương án vi phạm, 57/57 quyết định nhất quán, 50/50 yêu cầu đồng thời và 6/6 sự cố liên tiếp. P95 lập kế hoạch 47,55 ms, đổi kế hoạch 47,37 ms, hỏi đáp hành trình 37,54 ms. Các số này thuộc gate chính, tách riêng nhánh tài liệu.
+- Bộ cao tốc qua 1.200 trường hợp. Kiểm tra rủi ro khớp bản phát hành trên 14.400 trường hợp chiến lược.
+
 ## Phase 3 hiệu chỉnh sai số và lập lịch theo rủi ro
 
 Kiểm tra tại `02ed26d` trên Windows 11, Ryzen 5 5600H, 12 luồng logic, Python 3.14.8. Chỉ chạy trên máy, không gọi OpenRouter. [Phương pháp và cách tái tạo](risk.md) · [Dự báo ngoài tập huấn luyện](../eval/risk_calibration.json) · [Kết quả mô phỏng](../eval/risk_results.json)
