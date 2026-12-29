@@ -1,0 +1,2 @@
+mlflow-skinny==3.19.0
+locust==2.48.0
