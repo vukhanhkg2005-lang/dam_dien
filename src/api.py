@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .manuals.search import get_index
 from .catalog import CatalogCache, connect
 from .model_registry import load_active
+from .monitor import Monitor
 from .routes import Routes
 from .server import ROOT, FILES
 from .trip_store import Problem
@@ -122,11 +123,14 @@ def open_service(stack, path, dsn):
     return service
 
 
-def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None, redis_url=None, key=None):
+def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None, redis_url=None, key=None,
+              exporter=None, endpoint=None, hourly_usd=None, internal_metrics=False):
     """An explicit SQLite path isolates tests from all environment-configured services."""
     @asynccontextmanager
     async def lifespan(app):
         with ExitStack() as stack:
+            app.state.monitor = Monitor(exporter, endpoint, hourly_usd)
+            stack.callback(app.state.monitor.provider.shutdown)
             app.state.service = open_service(stack, path, dsn)
             cache = stack.enter_context(connect(redis_url)) if redis_url else None
             app.state.catalog = CatalogCache(app.state.service.routes.places, cache, key)
@@ -143,6 +147,9 @@ def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None,
     @app.middleware("http")
     async def protect(request: Request, call_next):
         host = request.headers.get("host")
+        if (internal_metrics and request.method == "GET" and request.url.path == "/metrics"
+                and host == f"api:{port}" and not request.headers.get("origin")):
+            return await call_next(request)
         if (host not in {f"127.0.0.1:{port}", f"localhost:{port}"} or
                 request.headers.get("origin") not in (None, f"http://{host}")):
             return failure(403, "Chỉ hỗ trợ truy cập từ máy cục bộ.")
@@ -153,7 +160,7 @@ def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None,
             if not re.fullmatch("[0-9]{1,5}", length) or int(length) > 2048 or "transfer-encoding" in request.headers:
                 return failure(413, "Nội dung quá dài hoặc thiếu độ dài.")
         try:
-            result = await call_next(request)
+            result = await app.state.monitor.observe(request, call_next)
         except Exception as exc:
             LOG.error("action=unavailable error=%s", type(exc).__name__)
             return failure(503, "Tạm thời chưa xử lý được yêu cầu.")
@@ -171,6 +178,10 @@ def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None,
     @app.get("/healthz")
     def health():
         return {"status": "ok"}
+
+    @app.get("/metrics")
+    def metrics():
+        return Response(app.state.monitor.render(), media_type="text/plain; version=0.0.4")
 
     @app.get("/readyz")
     def ready():
@@ -269,7 +280,10 @@ def main():
     dsn = os.environ.get("DATABASE_URL")
     if container and not dsn:
         parser.error("PostgreSQL is required for the container profile")
+    rate = os.getenv("COMPUTE_USD_HOUR")
     uvicorn.run(build_app(port=args.port, intent_router=router, warm=True, dsn=dsn,
+                          endpoint=os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"), internal_metrics=container,
+                          hourly_usd=float(rate) if rate else None,
                           redis_url=os.getenv("REDIS_URL"), key=os.getenv("CATALOG_KEY", "").encode()),
                 host="0.0.0.0" if container else "127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
 

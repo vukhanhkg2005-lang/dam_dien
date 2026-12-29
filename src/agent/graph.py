@@ -2,7 +2,8 @@
 import json
 import logging
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
 from typing import Any, Callable, Literal, TypedDict
@@ -27,6 +28,7 @@ from .tools import READ_TOOLS, search_nearby_places
 LOG = logging.getLogger("ev")
 MAX_PLAN_ATTEMPTS = 3
 DRIVING_WORD_LIMIT = 24
+NODE_OBSERVER = ContextVar("node_observer", default=lambda _: nullcontext())
 
 
 class Segment(TypedDict):
@@ -86,7 +88,8 @@ def traced(node):
     def timed(state: AgentState, runtime: Runtime[RequestContext]):
         start = time.perf_counter_ns()
         try:
-            return node(state, runtime)
+            with NODE_OBSERVER.get()(node.__name__):
+                return node(state, runtime)
         finally:
             runtime.context.timing.append({"node": node.__name__, "ms": round((time.perf_counter_ns() - start) / 1e6, 3)})
     return timed
@@ -156,7 +159,8 @@ def tool_planner_node(state: AgentState, runtime: Runtime[RequestContext]):
 
 def trace_tool(request, execute):
     start = time.perf_counter_ns()
-    response = execute(request)
+    with NODE_OBSERVER.get()(request.tool.name):
+        response = execute(request)
     request.runtime.context.timing.append({
         "node": "trip_tools", "tool": request.tool.name, "status": response.status,
         "ms": round((time.perf_counter_ns() - start) / 1e6, 3),
