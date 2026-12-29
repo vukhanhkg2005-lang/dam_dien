@@ -1,0 +1,13 @@
+groups:
+  - name: damdien
+    rules:
+      - alert: ApiUnreachable
+        expr: up{job="damdien"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: ApiServerErrors
+        expr: sum(increase(damdien_http_seconds_count{status=~"5.."}[5m])) > 0
+        labels: {severity: warning}
+      - alert: CatalogDegraded
+        expr: sum(increase(damdien_catalog_total{outcome=~"fallback|invalid|circuit|miss"}[5m])) > 0
+        labels: {severity: warning}
