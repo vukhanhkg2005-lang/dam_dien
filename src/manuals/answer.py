@@ -34,7 +34,9 @@ COMPOUND = {"power_limits": ("ac", "peak"), "station_limit": ("stations", "peak"
             "fast_charge": ("peak", "duration")}
 PER_CAR = {"peak", "ac", "pack", "duration", "range", "stations", "home", "adapter", "hatch", *COMPOUND}
 UNKNOWN = "Chưa có tài liệu xác nhận thông tin này. Hãy kiểm tra hướng dẫn đúng phiên bản xe."
+UNSUPPORTED_VF8 = phrase("the he moi|comfort")
 FOLLOW = re.compile(r"(?:(?:the|vay|con|voi|xe|ban|cua|toi|thi|sao|nhe|vf *\d|eco|plus|awd) *)+")
+FOLLOW_NEW_VF8 = re.compile(r"(?:(?:the he moi|comfort|the|vay|con|voi|xe|ban|cua|toi|thi|sao|nhe|vf *8) *)+")
 
 
 def field_for(text, previous):
@@ -110,9 +112,14 @@ def resolve(text, last, current):
             r"(?:nguon|trich dan|tham khao|lay o dau)(?: (?:tu|o|dau|nao|vay|di|nhe|voi|tai lieu))*", text):
         return {**prior, "references": last["references"]}
     field = field_for(text, prior.get("field"))
-    if not field:
-        return None
     cars = set(MODELS.findall(text))
+    if not field:
+        # A short trim switch can inherit a prior vehicle-specific manual topic.
+        if (prior.get("field") in PER_CAR and UNSUPPORTED_VF8.search(text)
+                and FOLLOW_NEW_VF8.fullmatch(text)
+                and (cars == {"8"} or (not cars and prior.get("vehicle_id") in ("vf8", "vf8plus")))):
+            return {"answer": UNKNOWN}
+        return None
     if len(cars) > 1 or phrase("eco va plus|plus va eco").search(text):
         return {"answer": "Hãy hỏi từng phiên bản xe để tôi đối chiếu đúng tài liệu."}
     if phrase("20[0-9]{2}|pro|max|lux|standard|tesla|byd|hyundai|kia|vinfast lux|vf e34").search(text):
@@ -125,6 +132,9 @@ def resolve(text, last, current):
         return {"answer": "Bạn muốn tra tài liệu cho xe nào? Hãy cho biết mẫu xe và phiên bản."}
     if vehicle and field in PER_CAR:
         model = vehicle[:3]
+        # The reviewed VF 8 documents cover Eco/Plus, not the new generation.
+        if model == "vf8" and UNSUPPORTED_VF8.search(text):
+            return {"answer": UNKNOWN}
         if phrase("awd|hai cau").search(text):
             vehicle = model + "awd"
         elif phrase("plus").search(text):
