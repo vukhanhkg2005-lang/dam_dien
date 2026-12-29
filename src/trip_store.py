@@ -1,4 +1,4 @@
-"""Authoritative SQLite trip state and approval journal."""
+"""Trip and approval operations shared by SQLite and PostgreSQL."""
 import json
 import sqlite3
 from contextlib import closing, contextmanager
@@ -11,7 +11,67 @@ class Problem(Exception):
         self.status = status
 
 
-class TripStore:
+class TripQueries:
+    lock_clause = ""
+    revision_column = "json_extract(body, '$.revision')"
+
+    @staticmethod
+    def execute(db, query, args):
+        return db.execute(query, args)
+
+    def insert(self, db, owner, trip):
+        self.execute(db, "INSERT INTO trips (id,owner,body) VALUES (?,?,?)",
+                     (trip["id"], owner, json.dumps(trip)))
+
+    def read(self, db, owner, trip_id, *, lock=False):
+        query = "SELECT body FROM trips WHERE id=? AND owner=?"
+        row = self.execute(db, query + (self.lock_clause if lock else ""), (trip_id, owner)).fetchone()
+        if row is None:
+            raise Problem(404, "Không tìm thấy hành trình trong phiên này.")
+        return json.loads(row[0])
+
+    def save(self, db, owner, trip):
+        changed = self.execute(db, f"UPDATE trips SET body=? WHERE id=? AND owner=? AND {self.revision_column}=?",
+                               (json.dumps(trip), trip["id"], owner, trip["revision"] - 1))
+        if changed.rowcount != 1:
+            raise Problem(409, "Hành trình đã thay đổi. Hãy tải lại trước khi duyệt.")
+        self.execute(db, "UPDATE trip_dialogue SET history='[]' WHERE trip_id=?", (trip["id"],))
+
+    def stage(self, db, trip, thread, fingerprint):
+        self.execute(db, "INSERT INTO approvals VALUES (?, ?, ?, ?, NULL)",
+                     (trip["id"], trip["revision"], thread, fingerprint))
+
+    def latest_thread(self, db, trip_id):
+        row = self.execute(db, "SELECT thread FROM approvals WHERE trip_id=? ORDER BY revision DESC LIMIT 1",
+                           (trip_id,)).fetchone()
+        return row[0] if row else None
+
+    def claim(self, db, trip_id, revision, accept):
+        self.execute(db, "UPDATE approvals SET decision=? WHERE trip_id=? AND revision=?",
+                     (int(accept), trip_id, revision))
+
+    def approval(self, db, trip_id, revision):
+        return self.execute(db, "SELECT thread, fingerprint, decision FROM approvals WHERE trip_id=? AND revision=?",
+                            (trip_id, revision)).fetchone()
+
+    def dialogue(self, db, trip_id):
+        row = self.execute(db, "SELECT driving_mode, history FROM trip_dialogue WHERE trip_id=?", (trip_id,)).fetchone()
+        return (bool(row[0]), json.loads(row[1])) if row else (False, [])
+
+    def remember_turn(self, owner, trip, previous, driving_mode, turn):
+        trip_id = trip["id"]
+        with self.connect(write=True) as db:
+            current = self.read(db, owner, trip_id, lock=True)
+            _, history = self.dialogue(db, trip_id)
+            if current["revision"] != trip["revision"] or history != previous:
+                raise Problem(409, "Hành trình hoặc hội thoại vừa thay đổi. Hãy hỏi lại.")
+            self.execute(db, """
+                INSERT INTO trip_dialogue VALUES (?, ?, ?)
+                ON CONFLICT(trip_id) DO UPDATE SET driving_mode=excluded.driving_mode, history=excluded.history
+            """, (trip_id, int(driving_mode), json.dumps([*history[-5:], turn])))
+
+
+class TripStore(TripQueries):
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -34,37 +94,3 @@ class TripStore:
             if write:
                 db.execute("BEGIN IMMEDIATE")
             yield db
-
-    @staticmethod
-    def read(db, owner, trip_id):
-        row = db.execute("SELECT body FROM trips WHERE id=? AND owner=?", (trip_id, owner)).fetchone()
-        if row is None:
-            raise Problem(404, "Không tìm thấy hành trình trong phiên này.")
-        return json.loads(row[0])
-
-    @staticmethod
-    def save(db, owner, trip):
-        db.execute("UPDATE trips SET body=? WHERE id=? AND owner=?", (json.dumps(trip), trip["id"], owner))
-        db.execute("UPDATE trip_dialogue SET history='[]' WHERE trip_id=?", (trip["id"],))
-
-    @staticmethod
-    def approval(db, trip_id, revision):
-        return db.execute("SELECT thread, fingerprint, decision FROM approvals WHERE trip_id=? AND revision=?",
-                          (trip_id, revision)).fetchone()
-
-    @staticmethod
-    def dialogue(db, trip_id):
-        row = db.execute("SELECT driving_mode, history FROM trip_dialogue WHERE trip_id=?", (trip_id,)).fetchone()
-        return (bool(row[0]), json.loads(row[1])) if row else (False, [])
-
-    def remember_turn(self, owner, trip, previous, driving_mode, turn):
-        trip_id = trip["id"]
-        with self.connect(write=True) as db:
-            current = self.read(db, owner, trip_id)
-            _, history = self.dialogue(db, trip_id)
-            if current["revision"] != trip["revision"] or history != previous:
-                raise Problem(409, "Hành trình hoặc hội thoại vừa thay đổi. Hãy hỏi lại.")
-            db.execute("""
-                INSERT INTO trip_dialogue VALUES (?, ?, ?)
-                ON CONFLICT(trip_id) DO UPDATE SET driving_mode=excluded.driving_mode, history=excluded.history
-            """, (trip_id, driving_mode, json.dumps([*history[-5:], turn])))

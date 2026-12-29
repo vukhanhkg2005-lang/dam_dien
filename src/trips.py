@@ -1,4 +1,4 @@
-"""Trip ownership and transitions, persisted atomically in SQLite."""
+"""Trip ownership and transitions through a transactional trip store."""
 import hashlib
 import json
 import math
@@ -20,9 +20,11 @@ def fields(body, required, optional=()):
 
 
 class Trips:
-    def __init__(self, path, routes, *, checkpointer=None):
-        self.store = TripStore(path)
+    def __init__(self, path, routes, *, checkpointer=None, store=None):
+        self.store = TripStore(path) if store is None else store
         self.path = self.store.path
+        if self.path is None and checkpointer is None:
+            raise ValueError("A database-backed checkpointer is required.")
         self.routes = routes
         self.corridor = routes.legacy
         try:
@@ -33,7 +35,8 @@ class Trips:
             self.scores = load_scores() if self.curve else None
         except (OSError, ValueError, TypeError, KeyError, OverflowError):
             self.scores = None
-        self.agent = AgentGraph(self.path.with_suffix(".graph.sqlite3"), checkpointer=checkpointer)
+        graph_path = self.path.with_suffix(".graph.sqlite3") if self.path else None
+        self.agent = AgentGraph(graph_path, checkpointer=checkpointer)
 
     def route_for(self, trip):
         return self.routes.select(trip["origin"], trip["destination"]) if "origin" in trip else self.corridor
@@ -264,7 +267,7 @@ class Trips:
         trip.update(state="active" if result else "blocked", active=result,
                     message=result["message"] if result else "Chưa đủ dự phòng 10% cho hành trình này.")
         with self.store.connect(write=True) as db:
-            db.execute("INSERT INTO trips VALUES (?, ?, ?)", (trip["id"], owner, json.dumps(trip)))
+            self.store.insert(db, owner, trip)
         return trip
 
     def get(self, owner, trip_id):
@@ -322,7 +325,7 @@ class Trips:
         else:
             raise Problem(404, "Không tìm thấy tài nguyên.")
         with self.store.connect(write=True) as db:
-            trip = self.store.read(db, owner, trip_id)
+            trip = self.store.read(db, owner, trip_id, lock=True)
             self.require_revision(trip, body["revision"])
             if action == "charge":
                 self.charge(trip, body)
@@ -361,21 +364,19 @@ class Trips:
             "active_incident": incident, "driving_mode": mode, "conversation_history": history,
         })
         if not existing:
-            db.execute("INSERT INTO approvals VALUES (?, ?, ?, ?, NULL)",
-                       (trip["id"], trip["revision"], thread, fingerprint))
+            self.store.stage(db, trip, thread, fingerprint)
 
     def approval_snapshot(self, trip_id):
         """Internal evaluation probe. HTTP access to trips is independently owner-checked."""
         with self.store.connect() as db:
-            row = db.execute("SELECT thread FROM approvals WHERE trip_id=? ORDER BY revision DESC LIMIT 1",
-                             (trip_id,)).fetchone()
-        return self.agent.snapshot(row[0]) if row else None
+            thread = self.store.latest_thread(db, trip_id)
+        return self.agent.snapshot(thread) if thread else None
 
     def _claim_decision(self, owner, trip_id, revision, accept):
         if type(accept) is not bool:
             raise Problem(400, "Chọn duyệt hoặc từ chối.")
         with self.store.connect(write=True) as db:
-            trip = self.store.read(db, owner, trip_id)
+            trip = self.store.read(db, owner, trip_id, lock=True)
             self.require_revision(trip, revision)
             if trip["state"] != "pending":
                 raise Problem(409, "Hiện chưa có phương án chờ duyệt.")
@@ -388,12 +389,12 @@ class Trips:
                 job = self.store.approval(db, trip_id, revision)
             if job[2] is not None and bool(job[2]) != accept:
                 raise Problem(409, "Quyết định khác đang được xử lý.")
-            db.execute("UPDATE approvals SET decision=? WHERE trip_id=? AND revision=?", (accept, trip_id, revision))
+            self.store.claim(db, trip_id, revision, accept)
         return self._finalize_decision(owner, trip_id, revision)
 
     def _finalize_decision(self, owner, trip_id, revision, *, recover=False):
         with self.store.connect(write=True) as db:
-            trip = self.store.read(db, owner, trip_id)
+            trip = self.store.read(db, owner, trip_id, lock=True)
             if recover and trip["revision"] != revision:
                 return trip
             self.require_revision(trip, revision)
