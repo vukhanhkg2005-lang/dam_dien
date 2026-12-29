@@ -1,0 +1,35 @@
+name: damdien
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: dam_dien
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/prepare_local.py}
+      TRIP_PASSWORD: ${TRIP_PASSWORD:?missing trip password}
+    volumes:
+      - trips:/var/lib/postgresql/data
+      - ./ops/db/20-app.sql:/docker-entrypoint-initdb.d/20-app.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d dam_dien"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    networks: [private]
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?missing redis password}
+    command: ["sh", "-ec", "exec redis-server --save '' --appendonly no --maxmemory 128mb --maxmemory-policy noeviction --requirepass \"$$REDISCLI_AUTH\""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+    networks: [private]
+
+networks:
+  private:
+    internal: true
+volumes:
+  trips:

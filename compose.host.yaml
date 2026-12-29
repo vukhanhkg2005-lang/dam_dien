@@ -1,0 +1,11 @@
+# Optional host-only adapter for native Python development and recovery checks.
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+    networks: [private, hostdb]
+  redis:
+    ports: ["127.0.0.1:56379:6379"]
+    networks: [private, hostcache]
+networks:
+  hostdb: {}
+  hostcache: {}

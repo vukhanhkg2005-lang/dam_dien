@@ -1,0 +1,7 @@
+\set ON_ERROR_STOP on
+\getenv password TRIP_PASSWORD
+CREATE ROLE trip_api LOGIN PASSWORD :'password' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT, CREATE ON DATABASE dam_dien TO trip_api;
+CREATE SCHEMA damdien AUTHORIZATION trip_api;
+ALTER ROLE trip_api SET search_path = damdien, public;

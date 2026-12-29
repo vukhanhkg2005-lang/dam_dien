@@ -1,0 +1,12 @@
+-r requirements.txt
+fastapi==0.170.1
+uvicorn==0.54.0
+httpx==0.28.1
+langgraph-checkpoint-postgres==3.3.1
+psycopg[binary]==3.3.11
+psycopg-pool==3.3.4
+celery==5.7.0
+redis==8.2.1
+prometheus-client==0.27.0
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
