@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .manuals.search import get_index
+from .catalog import CatalogCache, connect
 from .model_registry import load_active
 from .routes import Routes
 from .server import ROOT, FILES
@@ -121,12 +122,14 @@ def open_service(stack, path, dsn):
     return service
 
 
-def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None):
+def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None, redis_url=None, key=None):
     """An explicit SQLite path isolates tests from all environment-configured services."""
     @asynccontextmanager
     async def lifespan(app):
         with ExitStack() as stack:
             app.state.service = open_service(stack, path, dsn)
+            cache = stack.enter_context(connect(redis_url)) if redis_url else None
+            app.state.catalog = CatalogCache(app.state.service.routes.places, cache, key)
             if warm:
                 try:
                     index = get_index()
@@ -193,8 +196,16 @@ def build_app(*, path=None, port=8765, intent_router=None, warm=False, dsn=None)
         return app.state.service.routes.catalog
 
     @app.get("/api/places")
-    def places():
-        return app.state.service.routes.places
+    def places(request: Request):
+        catalog = app.state.catalog
+        payload, status = catalog.raw, "local"
+        accepts = request.headers.get("accept-encoding", "").lower().split(",")
+        if "gzip" in {coding.strip() for coding in accepts}:
+            payload, status = catalog.get()
+        headers = {"Vary": "Accept-Encoding", "X-Catalog-Cache": status}
+        if status == "hit":
+            headers["Content-Encoding"] = "gzip"
+        return Response(payload, media_type="application/json", headers=headers)
 
     @app.get("/api/corridor")
     def corridor():
@@ -258,7 +269,8 @@ def main():
     dsn = os.environ.get("DATABASE_URL")
     if container and not dsn:
         parser.error("PostgreSQL is required for the container profile")
-    uvicorn.run(build_app(port=args.port, intent_router=router, warm=True, dsn=dsn),
+    uvicorn.run(build_app(port=args.port, intent_router=router, warm=True, dsn=dsn,
+                          redis_url=os.getenv("REDIS_URL"), key=os.getenv("CATALOG_KEY", "").encode()),
                 host="0.0.0.0" if container else "127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
 
 

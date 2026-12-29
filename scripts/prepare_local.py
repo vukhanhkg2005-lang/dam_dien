@@ -9,6 +9,9 @@ ENV = ROOT / ".local/phase5/runtime.env"
 def prepare():
     ENV.parent.mkdir(exist_ok=True, parents=True)
     if ENV.exists():
+        if not any(line.startswith("CATALOG_KEY=") for line in ENV.read_text().splitlines()):
+            with ENV.open("a", encoding="utf8", newline="\n") as f:
+                f.write("CATALOG_KEY=" + token_hex(32) + "\n")
         return
     password, redis = token_hex(32), token_hex(32)
     config = {
@@ -16,6 +19,7 @@ def prepare():
         "TRIP_PASSWORD": password,
         "REDIS_PASSWORD": redis,
         "GRAFANA_PASSWORD": token_hex(32),
+        "CATALOG_KEY": token_hex(32),
         "DATABASE_URL": f"postgresql://trip_api:{password}@127.0.0.1:55432/dam_dien",
         "REDIS_URL": f"redis://:{redis}@127.0.0.1:56379/0",
     }
