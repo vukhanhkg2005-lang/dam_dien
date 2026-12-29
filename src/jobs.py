@@ -1,6 +1,7 @@
 """Offline Celery job. Only the reviewed public catalog can be published."""
 import os
 from celery import Celery
+from celery.signals import worker_ready
 from redis.exceptions import RedisError
 
 from .catalog import connect, publish
@@ -26,3 +27,8 @@ def refresh():
         raise ValueError("Incomplete station snapshot")
     with connect(os.environ["REDIS_URL"]) as client:
         return publish(routes.places, client, os.environ["CATALOG_KEY"].encode())
+
+
+@worker_ready.connect
+def warm_cache(**kwargs):
+    refresh.apply_async(expires=280)

@@ -1,5 +1,47 @@
 name: damdien
+x-app: &runtime
+  image: damdien-api:review
+  init: true
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 services:
+  api:
+    <<: *runtime
+    build: .
+    ports: ["127.0.0.1:8765:8765"]
+    networks: [private, frontend]
+    environment:
+      DAMDIEN_CONTAINER: "1"
+      DATABASE_URL: postgresql://trip_api:${TRIP_PASSWORD}@db:5432/dam_dien
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CATALOG_KEY: ${CATALOG_KEY:?missing catalog key}
+      COMPUTE_USD_HOUR: ${COMPUTE_USD_HOUR:-}
+    volumes:
+      - ./.local/manuals:/app/.local/manuals:ro
+      - ./.local/releases:/app/.local/releases:ro
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/readyz', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    <<: *runtime
+    command: ["celery", "-A", "src.jobs:app", "worker", "--pool=solo", "-l", "INFO", "--beat", "--schedule=/tmp/beat", "--pidfile=/tmp/worker.pid"]
+    networks: [private]
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CATALOG_KEY: ${CATALOG_KEY:?missing catalog key}
+    depends_on:
+      redis: {condition: service_healthy}
+    restart: on-failure:3
+
   db:
     image: postgis/postgis:16-3.5
     environment:
@@ -29,6 +71,7 @@ services:
     networks: [private]
 
 networks:
+  frontend: {}
   private:
     internal: true
 volumes:
