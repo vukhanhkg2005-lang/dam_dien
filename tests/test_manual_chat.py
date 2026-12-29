@@ -29,6 +29,18 @@ class ManualChatTest(unittest.TestCase):
     def chat(self, text, driving=False):
         return self.service.chat("owner", self.trip_id, text, driving, self.remote)
 
+    def test_comfort_does_not_inherit_eco_specs(self):
+        result = self.chat("VF 8 Comfort sạc DC tối đa bao nhiêu kW?")
+        self.assertIn("Chưa có tài liệu", result["answer"])
+        self.assertNotIn("sources", result)
+        self.index.assert_not_called()
+
+    def test_new_generation_does_not_inherit_eco_specs(self):
+        result = self.chat("VF 8 thế hệ mới sạc DC tối đa bao nhiêu kW?")
+        self.assertIn("Chưa có tài liệu", result["answer"])
+        self.assertNotIn("sources", result)
+        self.index.assert_not_called()
+
     def test_manual_multiturn_does_not_mutate_trip_or_store_raw_query(self):
         with self.assertLogs("ev", "INFO") as logs:
             reply = self.chat("VF 8 sạc nhanh DC tối đa bao nhiêu kW? Liên hệ riêng 0987654321")

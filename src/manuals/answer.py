@@ -105,6 +105,11 @@ def resolve(text, last, current):
     if BLOCKED.search(text) or OUTSIDE.search(text):
         return None
     prior = last.get("args", {}) if last.get("tool") == "lookup_manual" else {}
+    # The current corpus has no new-generation specifications. Check before
+    # inheriting a trim from the trip, the previous turn or the default profile.
+    if phrase("comfort|the he moi|doi moi|all new|new generation").search(text) and (
+            prior or MODELS.search(text) or phrase("sac|cong suat|dung luong|kwh|thong so").search(text)):
+        return {"answer": UNKNOWN}
     if prior and last.get("references") and re.fullmatch(
             r"(?:(?:the|vay|cho toi|xem|xin|gui|cho minh|ban|lay|link) )*"
             r"(?:nguon|trich dan|tham khao|lay o dau)(?: (?:tu|o|dau|nao|vay|di|nhe|voi|tai lieu))*", text):
