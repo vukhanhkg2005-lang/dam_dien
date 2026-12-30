@@ -1,14 +1,14 @@
 # Kiến trúc Dặm điện
 
-Dặm điện chạy trên HTTP loopback, SQLite và planner số học. Trạng thái trạm dùng dữ liệu mô phỏng, đường và tiện ích lấy từ snapshot nguồn mở. [Nguồn dữ liệu](DATA.md)
+Dặm điện chạy trên HTTP loopback. Máy chủ gọn nhẹ lưu SQLite. [Bản kiểm duyệt Phase 5](production.md) dùng FastAPI, PostgreSQL và PostGIS. Hai bản dùng chung lớp nghiệp vụ và planner số học. Trạng thái trạm dùng dữ liệu mô phỏng, đường và tiện ích lấy từ snapshot nguồn mở. [Nguồn dữ liệu](DATA.md)
 
-## 1. LangGraph, checkpoint SQLite và duyệt của tài xế
+## 1. LangGraph, checkpoint và duyệt của tài xế
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
-| TripStore | Giữ quyền sở hữu chuyến, revision, phương án đã được phép dùng và nhật ký quyết định. Xác thực cookie và so revision trước khi ghi SQLite. |
+| TripStore / PgStore | Giữ quyền sở hữu chuyến, revision, phương án được phép dùng và nhật ký quyết định. Lớp HTTP băm cookie phiên. Kho kiểm tra chủ và revision trước khi ghi. |
 | AgentState | Giữ cấu hình xe, mức pin, dữ liệu chặng, thời tiết, sự cố, đề xuất, trạng thái duyệt, chế độ lái xe, lượt hội thoại rút gọn và số lần tính. |
-| SQLite Checkpointer | Lưu trạng thái chạy ở `.local/<slot>.graph.sqlite3` theo thread ID do máy chủ cấp, gắn với revision và fingerprint của đề xuất. |
+| Checkpointer | SQLite dùng `.local/<slot>.graph.sqlite3`. PostgresSaver dùng nhóm kết nối riêng. Mỗi lần duyệt có thread ID do máy chủ cấp, gắn với revision và fingerprint của đề xuất. |
 | Planner | Tính tiêu hao, hành trình, sạc và tiện ích từ snapshot và dữ liệu đã xác thực. |
 
 `intent_router_node` kiểm tra phạm vi và trích xuất ý định. `telemetry_and_planner_node` lập kế hoạch ban đầu. `incident_replan_node` tính lại theo trạng thái trạm, mức pin và sự cố. `safety_validator_node` kiểm tra tính liên tục, năng lượng từng chặng, trạm khả dụng và dự phòng 10%. Khi vi phạm, validator trả lý do và chuyển ngược về `incident_replan_node` để loại lựa chọn sai và tính lại. Tối đa ba lần tính cho một hành động. Nếu vẫn bất khả thi, chuyển sang dừng an toàn.

@@ -1,4 +1,6 @@
-# Vận hành tại máy
+# Vận hành bản SQLite tại máy
+
+Nếu dùng Docker Compose hoặc PostgreSQL, hãy làm theo [quy trình vận hành và phục hồi Phase 5](production.md). Các lệnh `vault.py` bên dưới chỉ dành cho SQLite.
 
 Dùng Python 3.11 trở lên. Chạy từ thư mục gốc. Tiến trình HTTP lắng nghe loopback. Cookie HttpOnly/SameSite=Strict gắn chuyến với phiên trình duyệt. SQLite lưu băm token sở hữu, trạng thái mô phỏng và tối đa sáu lượt ngữ cảnh rút gọn. Tham số có thể gồm mã trạm, xe, mức pin và thời gian sạc. Bảo vệ cả cơ sở dữ liệu, checkpoint và bản sao lưu như dữ liệu hành trình. Trace của LangGraph ghi tên node, tên và trạng thái công cụ, thời gian, số lần thử, mã lỗi an toàn và trạng thái duyệt. Nhật ký HTTP chỉ ghi loại thao tác và mã trạng thái.
 

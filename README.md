@@ -2,7 +2,23 @@
 
 Trợ lý lập kế hoạch sạc cho tài xế xe điện. Chọn khu vực, điểm đi, điểm đến, một trong sáu mẫu xe VF 3/5/6/7/8/9, mức pin và thời tiết. Bản đồ hỗ trợ 100 cặp điểm có hướng trong bốn khu vực TP.HCM – Phan Thiết, TP.HCM – Vũng Tàu, TP.HCM – Cần Thơ và Đà Nẵng – Hội An. LangGraph kiểm tra dự phòng pin 10%, tính lại khi có sự cố và chờ tài xế duyệt. SQLite giữ phương án chờ duyệt khi tải lại trang hoặc khởi động lại máy chủ. Hỏi đáp trong **Chế độ lái xe** dùng tối đa 24 từ.
 
-## Chạy tại máy
+## Kiểm duyệt Phase 5 trên máy
+
+**[Mở Dặm điện](http://127.0.0.1:8765)** · [Vận hành và phục hồi](docs/production.md) · [Phiên bản MLflow](docs/model_registry.md) · [Kết quả đo](docs/eval_report.md)
+
+Dùng Docker Compose v2 trở lên và Python 3.14. Nếu đã mở máy chủ SQLite bên dưới, hãy dừng máy chủ đó để giải phóng cổng 8765.
+
+```sh
+python scripts/prepare_local.py
+docker compose --env-file .local/phase5/runtime.env -f compose.yaml -f compose.observe.yaml build api
+docker compose --env-file .local/phase5/runtime.env -f compose.yaml -f compose.observe.yaml up -d --wait
+```
+
+FastAPI và giao diện dùng cùng địa chỉ. PostgreSQL lưu các chuyến mới trong volume riêng. Muốn xem lại chuyến SQLite thì mở đúng máy chủ cũ. Cả hai dùng chung planner. Compose chỉ xuất cổng trên loopback, không bật OpenRouter và chỉ đọc trọng số tra cứu đã có trên máy.
+
+Thử tạo chuyến VF 5 với 25% pin từ TP.HCM đến Phan Thiết. Mô phỏng kẹt xe, tải lại trang rồi duyệt phương án mới. Hỏi lần lượt “VF 8 Eco sạc DC tối đa bao nhiêu kW?” và “Còn VF 8 Comfort?”. Chỉ câu đầu có nguồn tương ứng trong kho hiện tại. Với Comfort hoặc thế hệ mới, chatbot báo thiếu tài liệu.
+
+## Chạy bản SQLite gọn nhẹ
 
 Tại thư mục dự án, dùng Python **3.11+** và cài các phụ thuộc vào môi trường cục bộ.
 
@@ -89,8 +105,10 @@ Khi kiểm duyệt với người lần đầu dùng, đưa kịch bản ở bư
 
 ## Chạy lại kiểm thử
 
+Dùng môi trường Python 3.14 riêng cho bộ kiểm thử đầy đủ. Để chạy cả những bài cần PostgreSQL và Redis, xem [hướng dẫn kiểm thử tích hợp](docs/production.md#kiem-thu).
+
 ```powershell
-python -m pip --cache-dir .local/pip-cache install pytest
+python -m pip --cache-dir .local/pip-cache install -r requirements-prod.txt -r requirements-ops.txt -r requirements-energy.txt pytest
 python -B -m unittest discover -s tests -v
 python -B -m pytest -q -p no:cacheprovider
 python -B eval/quality_gate.py

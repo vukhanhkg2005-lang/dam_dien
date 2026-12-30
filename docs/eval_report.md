@@ -1,5 +1,54 @@
 # Báo cáo quality gate · Dặm điện
 
+## Phase 5 · FastAPI, PostgreSQL và kiểm thử vận hành
+
+Đo ngày 29–30/12/2026 trên AMD Ryzen 5 5600H, Windows 11, Python 3.14.8. Bản Docker dùng Ubuntu WSL, 6,7 GiB RAM cấp cho WSL, một tiến trình API, PostgreSQL/PostGIS, Redis, một worker Celery, Jaeger, Prometheus và Grafana. [Hướng dẫn chạy lại](production.md) · [GitHub Actions trên mã ứng dụng c48f053](https://github.com/vukhanhkg2005-lang/dam_dien/actions/runs/52477669310)
+
+### Kết quả chức năng
+
+| Phép thử | Kết quả |
+| --- | --- |
+| unittest và pytest với PostgreSQL và Redis | 125/125 ở lần đầu. Sau khi hợp nhất hai test bổ sung, máy cục bộ và [GitHub Actions](https://github.com/vukhanhkg2005-lang/dam_dien/actions/runs/52667956446) đều đạt 127/127 trên mỗi trình chạy, cùng một bộ test. Pytest ghi 272 cảnh báo, chủ yếu từ thư viện MLflow. |
+| Gate gốc dùng máy chủ SQLite | 14/14. Macro-F1 0,9567, schema 72/72, slot 70/72. Tập test giữ nguyên SHA-256 `030e8abf3a7652251c8c18a80ecf48c72acf18f7a584c5bbb45d0d8ba649b5d5`. |
+| Hành trình mô phỏng | 96/96 hoàn thành, 0/126 phương án vi phạm trong bộ thử, 57/57 lượt duyệt nhất quán, 50/50 yêu cầu đồng thời, 6/6 sự cố liên tiếp. |
+| Hội thoại | 60 phiên, 336/336 lượt khớp công cụ, 348 lần gọi. |
+| Cao tốc và dự phòng | 1.200 trường hợp cao tốc, 103 bị chặn. 14.400 trường hợp theo chiến lược, qua 6 kiểm tra rủi ro. |
+| Tra tài liệu | 60/60, trong đó 45/45 câu có nguồn chính xác. Top 1 sau xếp hạng lại 42/45, top 3 đạt 45/45. |
+| VF 8 | Hai kiểm thử tái hiện lỗi nhận 149 kW của Eco trước khi sửa. Sau sửa, cả BM25 và API có chỉ mục hybrid đều báo thiếu tài liệu cho Comfort và thế hệ mới. Câu hỏi về Eco vẫn dẫn `vf8-base-peak`. Kiểm tra bổ sung bao phủ cả truy vấn ngoài chuyến và yêu cầu nguồn sau khi chuyển phiên bản. |
+| Kiểm tra vận hành | API tải lại đúng phương án, từ chối phiên khác và quyết định cũ. PostGIS tìm đúng trạm. Danh mục giải nén khớp dữ liệu gốc. Jaeger nhận span gọi công cụ. Grafana truy vấn thành công 6 biểu đồ. |
+| Khôi phục | Đã kiểm tra schema riêng, khôi phục hội thoại và quyết định đang xử lý, phát hiện bản sao bị sửa, từ chối ghi đè schema. Chưa đo thời gian phục hồi cả hạ tầng hoặc lượng dữ liệu có thể mất giữa hai bản sao. |
+
+### Độ trễ và tải
+
+P95 tính bằng ms. Gate gốc và [bài đo FastAPI](../eval/production_latency.py) dùng hai giao thức riêng. FastAPI chạy ba lượt làm nóng rồi đo 60 lần mỗi thao tác từ máy Windows, tính cả đọc và giải mã JSON. Mỗi chuyến thử dùng VF 5, pin 25%, đặt sự cố kẹt xe, duyệt rồi hỏi về thời gian sạc. Các câu hỏi trong bảng không chạy mô hình tra tài liệu.
+
+| Bài đo | Lập chuyến | Đổi tuyến | Duyệt | Hỏi đáp |
+| --- | ---: | ---: | ---: | ---: |
+| Gate gốc SQLite 29/12 | 42,20 | 56,49 | — | 35,63 |
+| Gate gốc SQLite 30/12 sau hợp nhất | 54,01 | 63,31 | — | 44,19 |
+| FastAPI tuần tự 29/12 | 79,92 | 105,28 | 41,46 | 75,25 |
+| FastAPI tuần tự 30/12 sau khởi động lại | 83,83 | 117,05 | 52,97 | 77,83 |
+| Locust 29/12, đợt 1, 0 lỗi/746 yêu cầu | 510 | 510 | 640 | — |
+| Locust 29/12, đợt 2, 0 lỗi/784 yêu cầu | 250 | 530 | 340 | 220 |
+| Locust 30/12, 0 lỗi/728 yêu cầu | 300 | 1.100 | 640 | 530 |
+
+[Locust 2.47.0](../eval/locustfile.py) chạy trong Docker trên cùng máy, tăng 5 người dùng mỗi giây đến 50, tổng 30 giây, nghỉ 1–3 giây giữa các câu hỏi. Mỗi người dùng tạo và duyệt một chuyến. Bảng dùng thống kê cuối phiên của Locust, P95 làm tròn theo nhóm thời gian. Cả ba lần đều duyệt được 50/50 chuyến. Mốc 300 ms cho lập và đổi tuyến, 500 ms cho hỏi đáp đạt ở tải tuần tự. **Chưa duy trì được các mốc này khi tải dồn.** Thử cấp bốn đối tượng PostgresSaver dùng chung nhóm kết nối cho kết quả đổi tuyến 560 và 480 ms. Giữ thiết kế ban đầu do chưa thấy cải thiện ổn định.
+
+Khi đồng thời nạp hai bản mô hình, gate hybrid đạt P95 763,13 ms và trượt mốc 500 ms. Chạy riêng theo quy trình đạt 442,03 ms. Phép thử `eval/manual_stress.py` trên FastAPI dùng 50 yêu cầu cùng lúc từ 29 câu hỏi khác nhau. 50/50 câu có nội dung và nguồn đúng, gồm 2 hybrid và 48 BM25. Độ trễ lớn nhất 5.217,61 ms. Không suy rộng số đo tuần tự cho tải đồng thời.
+
+### Đối chiếu trên máy GitHub Actions
+
+[Job 162991977984](https://github.com/vukhanhkg2005-lang/dam_dien/actions/runs/52667956446/job/162991977984) chạy ngày 30/12 trên Ubuntu, Python 3.14 và Docker. CI dùng BM25, không nạp trọng số ONNX và không bật ba dịch vụ quan sát. Phiên đo này khác máy, cấu hình và phiên bản Locust nên chưa thể quy nguyên nhân chênh lệch cho riêng một yếu tố.
+
+| P95 tính bằng ms | Lập chuyến | Đổi tuyến | Duyệt | Hỏi đáp |
+| --- | ---: | ---: | ---: | ---: |
+| FastAPI tuần tự, 60 lần mỗi thao tác | 11,51 | 18,79 | 12,72 | 11,53 |
+| Locust 2.48.0, 50 người dùng, 0 lỗi/792 yêu cầu | 68 | 150 | 69 | 22 |
+
+### Phạm vi bằng chứng mô hình
+
+Đã đăng ký, kích hoạt, kiểm tra drift và hoàn tác bằng kho MLflow thử nghiệm riêng. Đối chiếu cùng một cặp mô hình trên 61 chuyến BMW i3 cho MAE 2,07879 kWh/100 km, P80 bao phủ 49/61 và P95 bao phủ 58/61. Độ lệch giữa hai bản trên 465 đoạn bằng 0 theo dự kiến. Phép thử này chỉ kiểm chứng quy trình phát hành. Chưa có bằng chứng cải thiện dự báo cho xe VinFast từ dữ liệu thực địa. [Quản lý phiên bản](model_registry.md)
+
 ## Phase 4 · Tra tài liệu có nguồn
 
 Đo ngày 26/12/2026 với mã ứng dụng tại `7656328` trên Windows, AMD Ryzen 5 5600H, CPU, Python 3.14.8. Máy chủ chạy trên loopback. Hai mô hình INT8 chạy bằng ONNX Runtime. [Cách chạy lại và phạm vi nguồn](manuals.md) · [60 câu gán nhãn](../data/eval/manuals.jsonl) · [Gate](../eval/manual_gate.py)
