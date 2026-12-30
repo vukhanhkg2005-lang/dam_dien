@@ -2,6 +2,12 @@
 
 Trợ lý lập kế hoạch sạc cho tài xế xe điện. Chọn khu vực, điểm đi, điểm đến, một trong sáu mẫu xe VF 3/5/6/7/8/9, mức pin và thời tiết. Bản đồ hỗ trợ 100 cặp điểm có hướng trong bốn khu vực TP.HCM – Phan Thiết, TP.HCM – Vũng Tàu, TP.HCM – Cần Thơ và Đà Nẵng – Hội An. LangGraph kiểm tra dự phòng pin 10%, tính lại khi có sự cố và chờ tài xế duyệt. SQLite giữ phương án chờ duyệt khi tải lại trang hoặc khởi động lại máy chủ. Hỏi đáp trong **Chế độ lái xe** dùng tối đa 24 từ.
 
+## Phase 6 · Đánh giá AI và bảo mật
+
+[Hướng dẫn chạy và đọc báo cáo](docs/phase6.md) · [Quy trình CI](.github/workflows/review.yml)
+
+Chạy `python -B eval/phase6_gate.py` trong môi trường kiểm thử. Báo cáo nằm tại `.local/phase6/report.json`. Thêm `--postgres` sau khi cấu hình kho kiểm thử để kiểm tra quyền truy cập trên cả hai hệ quản trị.
+
 ## Kiểm duyệt Phase 5 trên máy
 
 **[Mở Dặm điện](http://127.0.0.1:8765)** · [Vận hành và phục hồi](docs/production.md) · [Phiên bản MLflow](docs/model_registry.md) · [Kết quả đo](docs/eval_report.md)

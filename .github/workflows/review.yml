@@ -49,6 +49,18 @@ jobs:
           python eval/dialogue.py
           python eval/highway_gate.py
           python eval/risk_gate.py --check
+      - name: Enforce Phase 6 evaluation and session security on both stores
+        run: |
+          source .local/phase5/runtime.env
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          python eval/phase6_gate.py --postgres --out .local/phase6/report.json
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('.local/phase6/report.json') != ''
+        with:
+          name: evaluation-${{ github.sha }}
+          path: .local/phase6/report.json
+          include-hidden-files: true
+          retention-days: 7
       - name: Build and test the local runtime without downloading weights
         run: |
           docker compose build api
