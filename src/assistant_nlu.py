@@ -27,7 +27,7 @@ MODELS = phrase(r"vf\s*([0-9]+)")
 PERCENT = re.compile(
     r"(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(?:%|phần\s+trăm\b|phan\s+tram\b)", re.I
 )
-SOC_VALUE = re.compile(r"\bsoc\s*[:=]?\s*(-?\d+(?:[.,]\d+)?)\b(?![\d%.,])", re.I)
+SOC_VALUE = re.compile(r"\bsoc\s*[:=]?\s*(-?\d+(?:[.,]\d+)?)\b(?!%|[.,]\d)", re.I)
 RESERVE_TARGET = phrase(r"(?:nguong|du phong|toi thieu|tren|duoi|vuot|it nhat|lon hon|be hon)(?: muc)?$")
 INCIDENT_CUES = {
     "outage": phrase(r"mat (?:du lieu|ket noi|mang)(?: [a-z]+){0,4} (?:tram|tru|sac)|"
@@ -36,7 +36,7 @@ INCIDENT_CUES = {
                       r"(?:hong|bao sap|loi|ngung hoat dong|tat dien|bao offline|offline)"),
     "full": phrase(r"(?:tru|tram)(?: [a-z0-9]+){0,6} (?:day|kin cho|het cho|kin tru|khong con cho)"),
     "drain": phrase(r"(?:tut|sut|giam|hao|hut)(?: [a-z0-9]+){0,2} (?:pin|dien) nhanh|"
-                    r"(?:pin|soc) (?:tut|sut|giam|hut) nhanh|(?:tut|sut|giam) tu"),
+                    r"(?:pin|soc)(?: [a-z0-9]+){0,5} (?:tut|sut|giam|hut) nhanh|(?:tut|sut|giam) tu"),
     "traffic": phrase(r"ket (?:xe|duong|cung duong)|un tac|tac duong|giao thong dong"),
 }
 AMENITY = phrase(r"quan (?:an|gi|ca phe)|ca phe|uong nuoc|di bo|ghe dau|ghe an|nghi (?:chan|ngoi)|"
@@ -45,6 +45,8 @@ CHARGE_TIME = phrase(r"xep hang|cho tru|rut (?:cap|sac)|cam (?:cap|sac|dien)|"
                      r"(?:sac|nap dien) (?:xong|bao lau|may phut|bao nhieu phut)|thoi gian (?:cho|sac|nap)")
 WEATHER = phrase(r"thoi tiet|troi (?:kho|do mua|mua)|mua (?:lon|rao|gio|thi)|gap mua|dieu kien mua|"
                  r"anh huong cua mua|(?:kho|mua) hay (?:kho|mua)")
+LOCAL_ACTIVITY = phrase(r"nha hang|cong vien|vui choi|tham quan|co gi lam|giai tri|an sang|cafe|cho nghi")
+CLIMATE = phrase(r"nhiet do|du bao mua|troi (?:nang|lanh|nong|ret|co mua)|gio (?:manh|giat)|bao lon")
 WEATHER_PURPOSE = phrase(r"gia lap|tham so|gia dinh|mo hinh|dieu kien|da tinh|co tinh|ap dung|mac dinh|anh huong cua mua")
 ARRIVAL = phrase(r"toi|den|cham|qua|chang|diem cuoi|du du phong|con lai|tam nay|chay")
 BATTERY = phrase(r"pin|soc|du phong|phan tram|hao dien|hut dien|du dien")
@@ -100,16 +102,19 @@ def extract_soc(text):
 def classify_domain(normalized, slots):
     cues, candidates = question_cues(normalized)
     battery = BATTERY.search(normalized)
-    weather = WEATHER.search(normalized)
+    weather = WEATHER.search(normalized) or CLIMATE.search(normalized)
     route = ROUTE.search(normalized)
     charge = "charging" in cues or "charge_duration" in cues
-    if AMENITY.search(normalized) or charge and "break_activity" in cues and not route:
+    if (AMENITY.search(normalized) or charge and "break_activity" in cues and not route
+            or LOCAL_ACTIVITY.search(normalized) and (charge or phrase("tram|tru").search(normalized))):
         return "amenity", True
     if weather and WEATHER_PURPOSE.search(normalized):
         return "weather", True
     if slots["incident"] and (route or slots["incident"] != "drain" or not BATTERY_QUESTION.search(normalized)):
         return "route", True
     if CHARGE_TIME.search(normalized) and (charge or slots["place_id"]):
+        return "charge", True
+    if charge and phrase(r"(?:sac|nap dien|nap pin)(?: [a-z0-9]+){0,10} (?:bao lau|lau khong|may phut|bao nhieu phut)").search(normalized):
         return "charge", True
     if battery and (BATTERY_QUESTION.search(normalized) or ARRIVAL.search(normalized) and not weather):
         return "energy", not weather
