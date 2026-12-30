@@ -25,6 +25,17 @@ class DialogueTest(unittest.TestCase):
     def ask(self, text, driving=False, remote=None):
         return self.service.ask("owner", self.trip_id, text, driving, remote)
 
+    def test_tied_charge_windows_have_explicit_units_and_no_winner(self):
+        trip = self.service.create("owner", dict(origin="start", destination="end",
+                                                 vehicle_id="vf5", soc=31, weather="dry"))
+        for prompt in ("Sạc thử 19 phút ở Thảo Điền", "Vậy còn 26 phút?", "Phương án nào nhanh hơn?"):
+            result = self.service.chat("owner", trip["id"], prompt, False, None)
+        self.assertIn("19 phút", result["answer"])
+        self.assertIn("26 phút", result["answer"])
+        self.assertIn("đều", result["answer"])
+        self.assertNotIn("review", result)
+        self.assertEqual(self.service.get("owner", trip["id"]), trip)
+
     def test_stop_and_whole_trip_have_different_charging_durations(self):
         for driving in (False, True):
             answer = self.ask("Tại Long Khánh cần sạc bao nhiêu phút?", driving)

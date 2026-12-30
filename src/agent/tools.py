@@ -218,7 +218,7 @@ def compare_routes(station_id: str, first: ChargeMinutes, second: ChargeMinutes,
     difference = round(other["proposed_total_min"] - best["proposed_total_min"], 1)
     duration = best["proposed_total_min"]
     if not difference:
-        return reply(f"Sạc {first} hay {second} phút đều mất {duration:g} phút cả chuyến. Bạn muốn chọn mức nào?")
+        return reply(f"Sạc {first} phút hay {second} phút đều mất {duration:g} phút cả chuyến. Bạn muốn chọn mức nào?")
     return reply(f'Sạc {best["minutes"]} phút thay vì {other["minutes"]} phút giúp đến đích sớm hơn '
                  f'{difference:g} phút. Tổng thời gian còn lại {duration:g} phút.',
                  f'Sạc {best["minutes"]} phút giúp đến đích sớm hơn {difference:g} phút.',
