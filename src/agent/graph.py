@@ -74,6 +74,7 @@ class RequestContext:
     curve: Curve | None = None
     calculate: Callable[[tuple[str, ...]], tuple[dict | None, dict | None]] | None = None
     question: str = ""
+    restricted: bool = False
     remote: Callable | None = None
     plan_trip: Callable | None = None
     review_charge: Callable | None = None
@@ -144,6 +145,8 @@ def after_validation(state: AgentState):
 @traced
 def intent_router_node(state: AgentState, runtime: Runtime[RequestContext]):
     context = runtime.context
+    if context.restricted:
+        return {"extraction": extract(""), "manual": None}
     active = context.trip and context.trip["state"] in ("active", "pending")
     history = state.get("conversation_history", [])
     manual = resolve(normalize(context.question), history[-1] if history else {},
@@ -154,6 +157,8 @@ def intent_router_node(state: AgentState, runtime: Runtime[RequestContext]):
 
 @traced
 def tool_planner_node(state: AgentState, runtime: Runtime[RequestContext]):
+    if runtime.context.restricted:
+        return {"answer": HOLD}
     return route_question(state, runtime.context)
 
 

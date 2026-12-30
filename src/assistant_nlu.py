@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from .assistant_scope import BLOCKED, normalize, question_cues
 from .intent import LABELS, classify
+from .privacy import clean_question, denied
 from .routes import Routes
 from .vehicles import VEHICLES
 
@@ -145,9 +146,12 @@ def place_ids():
 
 
 def extract(text, *, remote=None):
-    normalized = normalize(text)
     result = {"intent": "other", **EMPTY}
-    if BLOCKED.search(normalized) or OUTSIDE.search(normalized):
+    if denied(text):
+        return result
+    text = clean_question(text)
+    normalized = normalize(text)
+    if denied(normalized) or OUTSIDE.search(normalized):
         return result
     mentioned_models = MODELS.findall(normalized)
     vehicle = next((f"vf{number}" for number in reversed(mentioned_models) if f"vf{number}" in VEHICLES), None)

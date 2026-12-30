@@ -8,6 +8,7 @@ from .agent.graph import AgentGraph, RequestContext, telemetry
 from .agent.safety import validate_plan
 from .highway import budget_vehicle, load_model
 from .planner import RESERVE, charge_target_for_minutes, estimate_segments, plan
+from .privacy import clean_question, denied
 from .risk import MODES, load_scores, margin, policy, replay
 from .routes import preview
 from .trip_store import Problem, TripStore
@@ -296,7 +297,10 @@ class Trips:
                 trip = self._finalize_decision(owner, trip_id, trip["revision"], recover=True)
             if revision is not None:
                 self.require_revision(trip, revision)
-        context = self.context(trip, question=question, remote=remote, plan_trip=self.plan_for,
+        sanitized = clean_question(question)
+        restricted = not sanitized or denied(question) or denied(sanitized)
+        context = self.context(trip, question="" if restricted else sanitized, restricted=restricted,
+                               remote=None if restricted else remote, plan_trip=self.plan_for,
                                compare_risk=self.compare_risk,
                                review_charge=self.review_charge, simulate_event=self.simulate_event)
         result = self.agent.run(telemetry(context) | {
