@@ -1,0 +1,106 @@
+{
+  "admitted": [
+    "bmw",
+    "rwth"
+  ],
+  "baseline_sha256": "2aa8b3e9607a62ae99952d459ebb70af72b8318c12f01c683bd4dd4adeba1ba6",
+  "derived": {
+    "csv_bytes": 1739393,
+    "csv_sha256": "29b226e4f6578492827997a17585068677fae35af739ddd6135ab951f1be8de4",
+    "file": "windows.csv.gz",
+    "quality_sha256": "fe4654a73fa391eeb86d6eef5396ca752e96c84fad71dafea18f7e892a72a383",
+    "rows": 6760,
+    "split_sha256": "66b83d7e68bd3bb3f41f164bcc9cb9820821f37fe3fb3d7d6b87cfa471811d4b"
+  },
+  "modified": "Trip matching, motion filtering, 60 s integration, pseudonymization, no absolute dates or coordinates, vehicle grouping.",
+  "policy": {
+    "calibration_is_not_test": true,
+    "model_trained": false,
+    "observed_features_are_not_inputs": true,
+    "pretrip_context_only": [
+      "family",
+      "mass_kg",
+      "capacity_kwh"
+    ],
+    "training_allowlist": []
+  },
+  "sources": {
+    "bmw": {
+      "bytes": 36778460,
+      "citation": "M. Steinstraeter, J. Buberger, D. Trifonov, Battery and Heating Data in Real Driving Cycles (2020)",
+      "clock": "Time [s] from trip start",
+      "doi": "10.21227/6jr9-5235",
+      "file": "bmw.zip",
+      "hz": 10,
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "original": "https://doi.org/10.21227/6jr9-5235",
+      "sha256": "fb59fa697344794321319c7e9d73968d563ee78500f2b173d445f78ff3cc40f5",
+      "url": "https://www.kaggle.com/api/v1/datasets/download/atechnohazard/battery-and-heating-data-in-real-driving-cycles",
+      "version": "2020; v1 project archive pinned by SHA-256"
+    },
+    "ku": {
+      "admitted": false,
+      "citation": "Aboubacar Yasko, Mohamed, Adamou Moussa Issaka, Fanghao Tian, Hussain Syed Kazmi, Johan Driesen and Wilmar Martinez Martinez (2025). BEV energy dynamics dataset. KU Leuven RDR V2.",
+      "doi": "10.48804/8KPDTW",
+      "expected_from_catalogue": {
+        "BEV energy dynamic data_V2.zip": {
+          "bytes": 162310975,
+          "md5": "cc2d63758b411c0f8d4b61bdaa1fff1c"
+        },
+        "readme_V2.txt": {
+          "bytes": 2004,
+          "md5": "af00ec7244a6680beed61d34d4a8ed9b"
+        }
+      },
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "local_sha256": null,
+      "paper": "https://www.nature.com/articles/s41597-025-06148-5",
+      "reason": "RDR intranet-only during holiday closure. No archive, README or field data verified locally.",
+      "url": "https://rdr.kuleuven.be/dataset.xhtml?persistentId=doi%3A10.48804%2F8KPDTW",
+      "version": "2.0 (2025-09-04)"
+    },
+    "rwth": {
+      "bytes": 85985096,
+      "citation": "Rücker, Fabian, Jan Figgener, Ilka Schoeneberger and Dirk Uwe Sauer (2024). Dataset to Battery Electric Vehicles in Commercial Fleets: Use profiles, battery aging, and open-access data. RWTH Aachen University.",
+      "clock": "round((time_num-719529)*86400), local civil time, then relative to trip start",
+      "dataset": "https://publications.rwth-aachen.de/record/979878",
+      "doi": "10.18154/RWTH-2024-01907",
+      "file": "Electric_Vehicle_and_Battery_Data.zip",
+      "hash_origin": "Local SHA-256 of the official version 1 archive; ZIP CRC verified",
+      "hz": 1,
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "paper": "https://doi.org/10.1016/j.est.2024.111030",
+      "readme_sha256": "d5c3cb8523050f06ce5f6502a71a8194f2243b43166807647d07f341a9065494",
+      "sha256": "e72521395e00dcf9788347eba1d13af15e930057786cb881259ba611dee82a98",
+      "specs_A10_kg_kwh_kmh": {
+        "Mitsubishi i-MiEV": [
+          1080,
+          16,
+          130
+        ],
+        "Peugeot iOn": [
+          1080,
+          16,
+          130
+        ],
+        "Smart": [
+          900,
+          17.6,
+          125
+        ]
+      },
+      "url": "https://publications.rwth-aachen.de/record/979878/files/Electric_Vehicle_and_Battery_Data.zip",
+      "version": "1 (2024-03-26)"
+    }
+  },
+  "units": {
+    "distance_km": "trapezoid(kmh, seconds)/3600",
+    "kwh_100km": "100 * net_kwh / distance_km",
+    "missing": "empty CSV field = null",
+    "net_kwh": "trapezoid(power_w, seconds)/3600000",
+    "power_w": "-volts * amps; positive discharge",
+    "soc": "percent, 0..100",
+    "temperatures": "degrees Celsius"
+  },
+  "version": "2.0.0"
+}

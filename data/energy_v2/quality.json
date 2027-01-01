@@ -1,0 +1,1185 @@
+{
+  "baseline": {
+    "ambient_c": [
+      -3.5,
+      32.6015
+    ],
+    "coverage": {
+      "all": {
+        "trips": 61,
+        "vehicles": 1,
+        "windows": 465
+      },
+      "ge100": {
+        "trips": 40,
+        "vehicles": 1,
+        "windows": 141
+      },
+      "ge100_ge30": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 20
+      },
+      "ge100_gt25": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 29
+      },
+      "ge120": {
+        "trips": 18,
+        "vehicles": 1,
+        "windows": 44
+      },
+      "ge30": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 40
+      },
+      "ge80": {
+        "trips": 55,
+        "vehicles": 1,
+        "windows": 289
+      },
+      "gt25": {
+        "trips": 7,
+        "vehicles": 1,
+        "windows": 89
+      }
+    },
+    "duration_s": 27900,
+    "km": 694.946552,
+    "missing_count": {
+      "ambient_c": 0,
+      "distance_km": 0,
+      "duration_s": 0,
+      "family": 0,
+      "kmh": 0,
+      "kwh_100km": 0,
+      "source": 0,
+      "start_s": 0,
+      "trip_id": 0,
+      "vehicle_id": 0
+    },
+    "missing_fraction": {
+      "ambient_c": 0.0,
+      "distance_km": 0.0,
+      "duration_s": 0.0,
+      "family": 0.0,
+      "kmh": 0.0,
+      "kwh_100km": 0.0,
+      "source": 0.0,
+      "start_s": 0.0,
+      "trip_id": 0.0,
+      "vehicle_id": 0.0
+    },
+    "speed_kmh": [
+      60.0546,
+      138.98
+    ]
+  },
+  "bmw": {
+    "ambient_c": [
+      -3.5,
+      32.60146667
+    ],
+    "coverage": {
+      "all": {
+        "trips": 61,
+        "vehicles": 1,
+        "windows": 465
+      },
+      "ge100": {
+        "trips": 40,
+        "vehicles": 1,
+        "windows": 141
+      },
+      "ge100_ge30": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 20
+      },
+      "ge100_gt25": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 29
+      },
+      "ge120": {
+        "trips": 18,
+        "vehicles": 1,
+        "windows": 44
+      },
+      "ge30": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 40
+      },
+      "ge80": {
+        "trips": 55,
+        "vehicles": 1,
+        "windows": 289
+      },
+      "gt25": {
+        "trips": 7,
+        "vehicles": 1,
+        "windows": 89
+      }
+    },
+    "duration_s": 27900,
+    "km": 694.946552,
+    "missing_count": {
+      "ac_kw": 0,
+      "accel_ms2": 0,
+      "ambient_c": 0,
+      "battery_c": 0,
+      "capacity_kwh": 465,
+      "decel_ms2": 0,
+      "discharge_a": 0,
+      "distance_km": 0,
+      "duration_s": 0,
+      "elevation_delta_m": 0,
+      "extra_load_note_kg": 362,
+      "family": 0,
+      "fraction_ge100": 0,
+      "gps": 465,
+      "heating_kw": 0,
+      "humidity_pct": 465,
+      "kmh": 0,
+      "kmh_squared": 0,
+      "kwh_100km": 0,
+      "mass_kg": 465,
+      "net_kwh": 0,
+      "occupants": 465,
+      "odometer_delta_km": 465,
+      "payload_kg": 465,
+      "power_check_kwh": 465,
+      "rain_mm_h": 465,
+      "regen_kwh": 0,
+      "road_type": 465,
+      "slope_pct": 465,
+      "soc_end_pct": 2,
+      "soc_start_pct": 1,
+      "source": 0,
+      "speed_sd_kmh": 0,
+      "split": 0,
+      "start_s": 0,
+      "stopped_fraction": 0,
+      "traffic_note": 427,
+      "trip_id": 0,
+      "vehicle_id": 0,
+      "voltage_v": 0,
+      "weather_note": 0,
+      "wind_ms": 465
+    },
+    "missing_fraction": {
+      "ac_kw": 0.0,
+      "accel_ms2": 0.0,
+      "ambient_c": 0.0,
+      "battery_c": 0.0,
+      "capacity_kwh": 1.0,
+      "decel_ms2": 0.0,
+      "discharge_a": 0.0,
+      "distance_km": 0.0,
+      "duration_s": 0.0,
+      "elevation_delta_m": 0.0,
+      "extra_load_note_kg": 0.778495,
+      "family": 0.0,
+      "fraction_ge100": 0.0,
+      "gps": 1.0,
+      "heating_kw": 0.0,
+      "humidity_pct": 1.0,
+      "kmh": 0.0,
+      "kmh_squared": 0.0,
+      "kwh_100km": 0.0,
+      "mass_kg": 1.0,
+      "net_kwh": 0.0,
+      "occupants": 1.0,
+      "odometer_delta_km": 1.0,
+      "payload_kg": 1.0,
+      "power_check_kwh": 1.0,
+      "rain_mm_h": 1.0,
+      "regen_kwh": 0.0,
+      "road_type": 1.0,
+      "slope_pct": 1.0,
+      "soc_end_pct": 0.004301,
+      "soc_start_pct": 0.002151,
+      "source": 0.0,
+      "speed_sd_kmh": 0.0,
+      "split": 0.0,
+      "start_s": 0.0,
+      "stopped_fraction": 0.0,
+      "traffic_note": 0.91828,
+      "trip_id": 0.0,
+      "vehicle_id": 0.0,
+      "voltage_v": 0.0,
+      "weather_note": 0.0,
+      "wind_ms": 1.0
+    },
+    "speed_kmh": [
+      60.054575,
+      138.980025
+    ]
+  },
+  "by_family": {
+    "BMW i3": {
+      "ambient_c": [
+        -3.5,
+        32.60146667
+      ],
+      "coverage": {
+        "all": {
+          "trips": 61,
+          "vehicles": 1,
+          "windows": 465
+        },
+        "ge100": {
+          "trips": 40,
+          "vehicles": 1,
+          "windows": 141
+        },
+        "ge100_ge30": {
+          "trips": 4,
+          "vehicles": 1,
+          "windows": 20
+        },
+        "ge100_gt25": {
+          "trips": 4,
+          "vehicles": 1,
+          "windows": 29
+        },
+        "ge120": {
+          "trips": 18,
+          "vehicles": 1,
+          "windows": 44
+        },
+        "ge30": {
+          "trips": 4,
+          "vehicles": 1,
+          "windows": 40
+        },
+        "ge80": {
+          "trips": 55,
+          "vehicles": 1,
+          "windows": 289
+        },
+        "gt25": {
+          "trips": 7,
+          "vehicles": 1,
+          "windows": 89
+        }
+      },
+      "duration_s": 27900,
+      "km": 694.946552,
+      "missing_count": {
+        "ac_kw": 0,
+        "accel_ms2": 0,
+        "ambient_c": 0,
+        "battery_c": 0,
+        "capacity_kwh": 465,
+        "decel_ms2": 0,
+        "discharge_a": 0,
+        "distance_km": 0,
+        "duration_s": 0,
+        "elevation_delta_m": 0,
+        "extra_load_note_kg": 362,
+        "family": 0,
+        "fraction_ge100": 0,
+        "gps": 465,
+        "heating_kw": 0,
+        "humidity_pct": 465,
+        "kmh": 0,
+        "kmh_squared": 0,
+        "kwh_100km": 0,
+        "mass_kg": 465,
+        "net_kwh": 0,
+        "occupants": 465,
+        "odometer_delta_km": 465,
+        "payload_kg": 465,
+        "power_check_kwh": 465,
+        "rain_mm_h": 465,
+        "regen_kwh": 0,
+        "road_type": 465,
+        "slope_pct": 465,
+        "soc_end_pct": 2,
+        "soc_start_pct": 1,
+        "source": 0,
+        "speed_sd_kmh": 0,
+        "split": 0,
+        "start_s": 0,
+        "stopped_fraction": 0,
+        "traffic_note": 427,
+        "trip_id": 0,
+        "vehicle_id": 0,
+        "voltage_v": 0,
+        "weather_note": 0,
+        "wind_ms": 465
+      },
+      "missing_fraction": {
+        "ac_kw": 0.0,
+        "accel_ms2": 0.0,
+        "ambient_c": 0.0,
+        "battery_c": 0.0,
+        "capacity_kwh": 1.0,
+        "decel_ms2": 0.0,
+        "discharge_a": 0.0,
+        "distance_km": 0.0,
+        "duration_s": 0.0,
+        "elevation_delta_m": 0.0,
+        "extra_load_note_kg": 0.778495,
+        "family": 0.0,
+        "fraction_ge100": 0.0,
+        "gps": 1.0,
+        "heating_kw": 0.0,
+        "humidity_pct": 1.0,
+        "kmh": 0.0,
+        "kmh_squared": 0.0,
+        "kwh_100km": 0.0,
+        "mass_kg": 1.0,
+        "net_kwh": 0.0,
+        "occupants": 1.0,
+        "odometer_delta_km": 1.0,
+        "payload_kg": 1.0,
+        "power_check_kwh": 1.0,
+        "rain_mm_h": 1.0,
+        "regen_kwh": 0.0,
+        "road_type": 1.0,
+        "slope_pct": 1.0,
+        "soc_end_pct": 0.004301,
+        "soc_start_pct": 0.002151,
+        "source": 0.0,
+        "speed_sd_kmh": 0.0,
+        "split": 0.0,
+        "start_s": 0.0,
+        "stopped_fraction": 0.0,
+        "traffic_note": 0.91828,
+        "trip_id": 0.0,
+        "vehicle_id": 0.0,
+        "voltage_v": 0.0,
+        "weather_note": 0.0,
+        "wind_ms": 1.0
+      },
+      "speed_kmh": [
+        60.054575,
+        138.980025
+      ]
+    },
+    "Mitsubishi i-MiEV": {
+      "ambient_c": [
+        0.97446667,
+        12.55316667
+      ],
+      "coverage": {
+        "all": {
+          "trips": 12,
+          "vehicles": 1,
+          "windows": 42
+        },
+        "ge100": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge100_ge30": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge100_gt25": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge120": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge30": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge80": {
+          "trips": 1,
+          "vehicles": 1,
+          "windows": 30
+        },
+        "gt25": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        }
+      },
+      "duration_s": 2520,
+      "km": 54.688889,
+      "missing_count": {
+        "ac_kw": 42,
+        "accel_ms2": 0,
+        "ambient_c": 4,
+        "battery_c": 42,
+        "capacity_kwh": 0,
+        "decel_ms2": 0,
+        "discharge_a": 0,
+        "distance_km": 0,
+        "duration_s": 0,
+        "elevation_delta_m": 42,
+        "extra_load_note_kg": 42,
+        "family": 0,
+        "fraction_ge100": 0,
+        "gps": 42,
+        "heating_kw": 42,
+        "humidity_pct": 42,
+        "kmh": 0,
+        "kmh_squared": 0,
+        "kwh_100km": 0,
+        "mass_kg": 0,
+        "net_kwh": 0,
+        "occupants": 42,
+        "odometer_delta_km": 0,
+        "payload_kg": 42,
+        "power_check_kwh": 0,
+        "rain_mm_h": 42,
+        "regen_kwh": 0,
+        "road_type": 42,
+        "slope_pct": 42,
+        "soc_end_pct": 0,
+        "soc_start_pct": 1,
+        "source": 0,
+        "speed_sd_kmh": 0,
+        "split": 0,
+        "start_s": 0,
+        "stopped_fraction": 0,
+        "traffic_note": 42,
+        "trip_id": 0,
+        "vehicle_id": 0,
+        "voltage_v": 0,
+        "weather_note": 42,
+        "wind_ms": 42
+      },
+      "missing_fraction": {
+        "ac_kw": 1.0,
+        "accel_ms2": 0.0,
+        "ambient_c": 0.095238,
+        "battery_c": 1.0,
+        "capacity_kwh": 0.0,
+        "decel_ms2": 0.0,
+        "discharge_a": 0.0,
+        "distance_km": 0.0,
+        "duration_s": 0.0,
+        "elevation_delta_m": 1.0,
+        "extra_load_note_kg": 1.0,
+        "family": 0.0,
+        "fraction_ge100": 0.0,
+        "gps": 1.0,
+        "heating_kw": 1.0,
+        "humidity_pct": 1.0,
+        "kmh": 0.0,
+        "kmh_squared": 0.0,
+        "kwh_100km": 0.0,
+        "mass_kg": 0.0,
+        "net_kwh": 0.0,
+        "occupants": 1.0,
+        "odometer_delta_km": 0.0,
+        "payload_kg": 1.0,
+        "power_check_kwh": 0.0,
+        "rain_mm_h": 1.0,
+        "regen_kwh": 0.0,
+        "road_type": 1.0,
+        "slope_pct": 1.0,
+        "soc_end_pct": 0.0,
+        "soc_start_pct": 0.02381,
+        "source": 0.0,
+        "speed_sd_kmh": 0.0,
+        "split": 0.0,
+        "start_s": 0.0,
+        "stopped_fraction": 0.0,
+        "traffic_note": 1.0,
+        "trip_id": 0.0,
+        "vehicle_id": 0.0,
+        "voltage_v": 0.0,
+        "weather_note": 1.0,
+        "wind_ms": 1.0
+      },
+      "speed_kmh": [
+        60.375,
+        90.38333333
+      ]
+    },
+    "Peugeot iOn": {
+      "ambient_c": [
+        0.02,
+        33.102
+      ],
+      "coverage": {
+        "all": {
+          "trips": 457,
+          "vehicles": 2,
+          "windows": 3257
+        },
+        "ge100": {
+          "trips": 63,
+          "vehicles": 2,
+          "windows": 115
+        },
+        "ge100_ge30": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge100_gt25": {
+          "trips": 3,
+          "vehicles": 1,
+          "windows": 7
+        },
+        "ge120": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge30": {
+          "trips": 5,
+          "vehicles": 1,
+          "windows": 18
+        },
+        "ge80": {
+          "trips": 301,
+          "vehicles": 2,
+          "windows": 1126
+        },
+        "gt25": {
+          "trips": 14,
+          "vehicles": 2,
+          "windows": 144
+        }
+      },
+      "duration_s": 195420,
+      "km": 4164.312917,
+      "missing_count": {
+        "ac_kw": 3257,
+        "accel_ms2": 0,
+        "ambient_c": 76,
+        "battery_c": 3257,
+        "capacity_kwh": 0,
+        "decel_ms2": 0,
+        "discharge_a": 0,
+        "distance_km": 0,
+        "duration_s": 0,
+        "elevation_delta_m": 3257,
+        "extra_load_note_kg": 3257,
+        "family": 0,
+        "fraction_ge100": 0,
+        "gps": 3257,
+        "heating_kw": 3257,
+        "humidity_pct": 3257,
+        "kmh": 0,
+        "kmh_squared": 0,
+        "kwh_100km": 0,
+        "mass_kg": 0,
+        "net_kwh": 0,
+        "occupants": 3257,
+        "odometer_delta_km": 0,
+        "payload_kg": 3257,
+        "power_check_kwh": 0,
+        "rain_mm_h": 3257,
+        "regen_kwh": 0,
+        "road_type": 3257,
+        "slope_pct": 3257,
+        "soc_end_pct": 0,
+        "soc_start_pct": 16,
+        "source": 0,
+        "speed_sd_kmh": 0,
+        "split": 0,
+        "start_s": 0,
+        "stopped_fraction": 0,
+        "traffic_note": 3257,
+        "trip_id": 0,
+        "vehicle_id": 0,
+        "voltage_v": 0,
+        "weather_note": 3257,
+        "wind_ms": 3257
+      },
+      "missing_fraction": {
+        "ac_kw": 1.0,
+        "accel_ms2": 0.0,
+        "ambient_c": 0.023334,
+        "battery_c": 1.0,
+        "capacity_kwh": 0.0,
+        "decel_ms2": 0.0,
+        "discharge_a": 0.0,
+        "distance_km": 0.0,
+        "duration_s": 0.0,
+        "elevation_delta_m": 1.0,
+        "extra_load_note_kg": 1.0,
+        "family": 0.0,
+        "fraction_ge100": 0.0,
+        "gps": 1.0,
+        "heating_kw": 1.0,
+        "humidity_pct": 1.0,
+        "kmh": 0.0,
+        "kmh_squared": 0.0,
+        "kwh_100km": 0.0,
+        "mass_kg": 0.0,
+        "net_kwh": 0.0,
+        "occupants": 1.0,
+        "odometer_delta_km": 0.0,
+        "payload_kg": 1.0,
+        "power_check_kwh": 0.0,
+        "rain_mm_h": 1.0,
+        "regen_kwh": 0.0,
+        "road_type": 1.0,
+        "slope_pct": 1.0,
+        "soc_end_pct": 0.0,
+        "soc_start_pct": 0.004912,
+        "source": 0.0,
+        "speed_sd_kmh": 0.0,
+        "split": 0.0,
+        "start_s": 0.0,
+        "stopped_fraction": 0.0,
+        "traffic_note": 1.0,
+        "trip_id": 0.0,
+        "vehicle_id": 0.0,
+        "voltage_v": 0.0,
+        "weather_note": 1.0,
+        "wind_ms": 1.0
+      },
+      "speed_kmh": [
+        60.0,
+        117.45833333
+      ]
+    },
+    "Smart": {
+      "ambient_c": [
+        -3.8875,
+        34.49583333
+      ],
+      "coverage": {
+        "all": {
+          "trips": 755,
+          "vehicles": 6,
+          "windows": 2996
+        },
+        "ge100": {
+          "trips": 89,
+          "vehicles": 4,
+          "windows": 202
+        },
+        "ge100_ge30": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge100_gt25": {
+          "trips": 0,
+          "vehicles": 0,
+          "windows": 0
+        },
+        "ge120": {
+          "trips": 9,
+          "vehicles": 3,
+          "windows": 15
+        },
+        "ge30": {
+          "trips": 2,
+          "vehicles": 1,
+          "windows": 8
+        },
+        "ge80": {
+          "trips": 302,
+          "vehicles": 5,
+          "windows": 1185
+        },
+        "gt25": {
+          "trips": 20,
+          "vehicles": 6,
+          "windows": 55
+        }
+      },
+      "duration_s": 179760,
+      "km": 3896.5425,
+      "missing_count": {
+        "ac_kw": 2996,
+        "accel_ms2": 0,
+        "ambient_c": 207,
+        "battery_c": 2996,
+        "capacity_kwh": 0,
+        "decel_ms2": 0,
+        "discharge_a": 0,
+        "distance_km": 0,
+        "duration_s": 0,
+        "elevation_delta_m": 2996,
+        "extra_load_note_kg": 2996,
+        "family": 0,
+        "fraction_ge100": 0,
+        "gps": 2996,
+        "heating_kw": 2996,
+        "humidity_pct": 2996,
+        "kmh": 0,
+        "kmh_squared": 0,
+        "kwh_100km": 0,
+        "mass_kg": 0,
+        "net_kwh": 0,
+        "occupants": 2996,
+        "odometer_delta_km": 0,
+        "payload_kg": 2996,
+        "power_check_kwh": 0,
+        "rain_mm_h": 2996,
+        "regen_kwh": 0,
+        "road_type": 2996,
+        "slope_pct": 2996,
+        "soc_end_pct": 0,
+        "soc_start_pct": 22,
+        "source": 0,
+        "speed_sd_kmh": 0,
+        "split": 0,
+        "start_s": 0,
+        "stopped_fraction": 0,
+        "traffic_note": 2996,
+        "trip_id": 0,
+        "vehicle_id": 0,
+        "voltage_v": 0,
+        "weather_note": 2996,
+        "wind_ms": 2996
+      },
+      "missing_fraction": {
+        "ac_kw": 1.0,
+        "accel_ms2": 0.0,
+        "ambient_c": 0.069092,
+        "battery_c": 1.0,
+        "capacity_kwh": 0.0,
+        "decel_ms2": 0.0,
+        "discharge_a": 0.0,
+        "distance_km": 0.0,
+        "duration_s": 0.0,
+        "elevation_delta_m": 1.0,
+        "extra_load_note_kg": 1.0,
+        "family": 0.0,
+        "fraction_ge100": 0.0,
+        "gps": 1.0,
+        "heating_kw": 1.0,
+        "humidity_pct": 1.0,
+        "kmh": 0.0,
+        "kmh_squared": 0.0,
+        "kwh_100km": 0.0,
+        "mass_kg": 0.0,
+        "net_kwh": 0.0,
+        "occupants": 1.0,
+        "odometer_delta_km": 0.0,
+        "payload_kg": 1.0,
+        "power_check_kwh": 0.0,
+        "rain_mm_h": 1.0,
+        "regen_kwh": 0.0,
+        "road_type": 1.0,
+        "slope_pct": 1.0,
+        "soc_end_pct": 0.0,
+        "soc_start_pct": 0.007343,
+        "source": 0.0,
+        "speed_sd_kmh": 0.0,
+        "split": 0.0,
+        "start_s": 0.0,
+        "stopped_fraction": 0.0,
+        "traffic_note": 1.0,
+        "trip_id": 0.0,
+        "vehicle_id": 0.0,
+        "voltage_v": 0.0,
+        "weather_note": 1.0,
+        "wind_ms": 1.0
+      },
+      "speed_kmh": [
+        60.0,
+        124.96666667
+      ]
+    }
+  },
+  "combined": {
+    "ambient_c": [
+      -3.8875,
+      34.49583333
+    ],
+    "coverage": {
+      "all": {
+        "trips": 1285,
+        "vehicles": 10,
+        "windows": 6760
+      },
+      "ge100": {
+        "trips": 192,
+        "vehicles": 7,
+        "windows": 458
+      },
+      "ge100_ge30": {
+        "trips": 4,
+        "vehicles": 1,
+        "windows": 20
+      },
+      "ge100_gt25": {
+        "trips": 7,
+        "vehicles": 2,
+        "windows": 36
+      },
+      "ge120": {
+        "trips": 27,
+        "vehicles": 4,
+        "windows": 59
+      },
+      "ge30": {
+        "trips": 11,
+        "vehicles": 3,
+        "windows": 66
+      },
+      "ge80": {
+        "trips": 659,
+        "vehicles": 9,
+        "windows": 2630
+      },
+      "gt25": {
+        "trips": 41,
+        "vehicles": 9,
+        "windows": 288
+      }
+    },
+    "duration_s": 405600,
+    "km": 8810.490857,
+    "missing_count": {
+      "ac_kw": 6295,
+      "accel_ms2": 0,
+      "ambient_c": 287,
+      "battery_c": 6295,
+      "capacity_kwh": 465,
+      "decel_ms2": 0,
+      "discharge_a": 0,
+      "distance_km": 0,
+      "duration_s": 0,
+      "elevation_delta_m": 6295,
+      "extra_load_note_kg": 6657,
+      "family": 0,
+      "fraction_ge100": 0,
+      "gps": 6760,
+      "heating_kw": 6295,
+      "humidity_pct": 6760,
+      "kmh": 0,
+      "kmh_squared": 0,
+      "kwh_100km": 0,
+      "mass_kg": 465,
+      "net_kwh": 0,
+      "occupants": 6760,
+      "odometer_delta_km": 465,
+      "payload_kg": 6760,
+      "power_check_kwh": 465,
+      "rain_mm_h": 6760,
+      "regen_kwh": 0,
+      "road_type": 6760,
+      "slope_pct": 6760,
+      "soc_end_pct": 2,
+      "soc_start_pct": 40,
+      "source": 0,
+      "speed_sd_kmh": 0,
+      "split": 0,
+      "start_s": 0,
+      "stopped_fraction": 0,
+      "traffic_note": 6722,
+      "trip_id": 0,
+      "vehicle_id": 0,
+      "voltage_v": 0,
+      "weather_note": 6295,
+      "wind_ms": 6760
+    },
+    "missing_fraction": {
+      "ac_kw": 0.931213,
+      "accel_ms2": 0.0,
+      "ambient_c": 0.042456,
+      "battery_c": 0.931213,
+      "capacity_kwh": 0.068787,
+      "decel_ms2": 0.0,
+      "discharge_a": 0.0,
+      "distance_km": 0.0,
+      "duration_s": 0.0,
+      "elevation_delta_m": 0.931213,
+      "extra_load_note_kg": 0.984763,
+      "family": 0.0,
+      "fraction_ge100": 0.0,
+      "gps": 1.0,
+      "heating_kw": 0.931213,
+      "humidity_pct": 1.0,
+      "kmh": 0.0,
+      "kmh_squared": 0.0,
+      "kwh_100km": 0.0,
+      "mass_kg": 0.068787,
+      "net_kwh": 0.0,
+      "occupants": 1.0,
+      "odometer_delta_km": 0.068787,
+      "payload_kg": 1.0,
+      "power_check_kwh": 0.068787,
+      "rain_mm_h": 1.0,
+      "regen_kwh": 0.0,
+      "road_type": 1.0,
+      "slope_pct": 1.0,
+      "soc_end_pct": 0.000296,
+      "soc_start_pct": 0.005917,
+      "source": 0.0,
+      "speed_sd_kmh": 0.0,
+      "split": 0.0,
+      "start_s": 0.0,
+      "stopped_fraction": 0.0,
+      "traffic_note": 0.994379,
+      "trip_id": 0.0,
+      "vehicle_id": 0.0,
+      "voltage_v": 0.0,
+      "weather_note": 0.931213,
+      "wind_ms": 1.0
+    },
+    "speed_kmh": [
+      60.0,
+      138.980025
+    ]
+  },
+  "ingestion": {
+    "bmw": {
+      "candidate_windows": 1788,
+      "field_rows": 1094793,
+      "missing_field_samples": {
+        "ac": 0,
+        "ambient": 0,
+        "amps": 0,
+        "battery": 0,
+        "elevation": 0,
+        "heat": 0,
+        "kmh": 0,
+        "soc": 30793,
+        "t": 0,
+        "volts": 0
+      },
+      "raw_files": 72,
+      "raw_trips": 70,
+      "raw_vehicles": 1,
+      "reject_window_mean_speed": 59,
+      "reject_window_motion": 1264,
+      "telemetry_files": 70,
+      "unused_tail_intervals": 21923
+    },
+    "rwth": {
+      "candidate_windows": 9305,
+      "capacity_test_files": 9,
+      "capacity_test_rows": 12575569,
+      "charging_curves_files": 7,
+      "charging_curves_rows": 85170,
+      "duplicate_samples": 0,
+      "field_rows": 5309118,
+      "in_trip_gaps": 176875,
+      "matched_field_rows": 4627701,
+      "missing_field_samples": {
+        "ambient": 1333770,
+        "amps": 3077,
+        "kmh": 560936,
+        "odometer": 559482,
+        "power": 3077,
+        "soc": 789336,
+        "time_num": 0,
+        "volts": 3077
+      },
+      "missing_speed_rows": 1605,
+      "motion_rows": 1970481,
+      "raw_files": 42,
+      "raw_trips": 15004,
+      "raw_vehicles": 9,
+      "reject_trip_insufficient_field": 1178,
+      "reject_trip_no_qualified_window": 10971,
+      "reject_trip_odometer": 4,
+      "reject_trip_overlap_or_duplicate": 6,
+      "reject_trip_short": 1621,
+      "reject_window_above_nominal_mean": 25,
+      "reject_window_mean_speed": 2985,
+      "stationary_rows": 759502,
+      "telemetry_files": 9,
+      "trip_data_files": 16,
+      "trip_data_rows": 27315,
+      "trip_files": 4,
+      "trip_without_odometer_check": 2,
+      "unused_moving_seconds": 1332036
+    }
+  },
+  "labels": {
+    "bmw": {
+      "mean_soc_drop_pct": 1.061438,
+      "negative_windows": 3,
+      "net_kwh": 111.472923,
+      "paired_soc_windows": 463,
+      "profiles": {
+        "contiguous": 113,
+        "integrated_ge5km": 0.0,
+        "odometer_ge5km": 0.0,
+        "paired_ge5km": 0
+      },
+      "regen_kwh": 10.334613,
+      "windows_with_regen": 378
+    },
+    "rwth": {
+      "mean_soc_drop_pct": 1.163219,
+      "negative_windows": 20,
+      "net_kwh": 1149.885497,
+      "odometer_delta_km": {
+        "integrated": 8115.544305,
+        "mae": 0.3073854,
+        "reference": 7661.0,
+        "relative_difference_pct": 5.93322,
+        "windows": 6295
+      },
+      "paired_soc_windows": 6256,
+      "power_check_kwh": {
+        "integrated": 1149.885497,
+        "mae": 0.0009921,
+        "reference": 1143.647346,
+        "relative_difference_pct": 0.54546,
+        "windows": 6295
+      },
+      "profiles": {
+        "contiguous": 3753,
+        "integrated_ge5km": 1590.625278,
+        "odometer_ge5km": 1501.0,
+        "paired_ge5km": 249
+      },
+      "regen_kwh": 65.282792,
+      "windows_with_regen": 4490
+    }
+  },
+  "rwth": {
+    "ambient_c": [
+      -3.8875,
+      34.49583333
+    ],
+    "coverage": {
+      "all": {
+        "trips": 1224,
+        "vehicles": 9,
+        "windows": 6295
+      },
+      "ge100": {
+        "trips": 152,
+        "vehicles": 6,
+        "windows": 317
+      },
+      "ge100_ge30": {
+        "trips": 0,
+        "vehicles": 0,
+        "windows": 0
+      },
+      "ge100_gt25": {
+        "trips": 3,
+        "vehicles": 1,
+        "windows": 7
+      },
+      "ge120": {
+        "trips": 9,
+        "vehicles": 3,
+        "windows": 15
+      },
+      "ge30": {
+        "trips": 7,
+        "vehicles": 2,
+        "windows": 26
+      },
+      "ge80": {
+        "trips": 604,
+        "vehicles": 8,
+        "windows": 2341
+      },
+      "gt25": {
+        "trips": 34,
+        "vehicles": 8,
+        "windows": 199
+      }
+    },
+    "duration_s": 377700,
+    "km": 8115.544305,
+    "missing_count": {
+      "ac_kw": 6295,
+      "accel_ms2": 0,
+      "ambient_c": 287,
+      "battery_c": 6295,
+      "capacity_kwh": 0,
+      "decel_ms2": 0,
+      "discharge_a": 0,
+      "distance_km": 0,
+      "duration_s": 0,
+      "elevation_delta_m": 6295,
+      "extra_load_note_kg": 6295,
+      "family": 0,
+      "fraction_ge100": 0,
+      "gps": 6295,
+      "heating_kw": 6295,
+      "humidity_pct": 6295,
+      "kmh": 0,
+      "kmh_squared": 0,
+      "kwh_100km": 0,
+      "mass_kg": 0,
+      "net_kwh": 0,
+      "occupants": 6295,
+      "odometer_delta_km": 0,
+      "payload_kg": 6295,
+      "power_check_kwh": 0,
+      "rain_mm_h": 6295,
+      "regen_kwh": 0,
+      "road_type": 6295,
+      "slope_pct": 6295,
+      "soc_end_pct": 0,
+      "soc_start_pct": 39,
+      "source": 0,
+      "speed_sd_kmh": 0,
+      "split": 0,
+      "start_s": 0,
+      "stopped_fraction": 0,
+      "traffic_note": 6295,
+      "trip_id": 0,
+      "vehicle_id": 0,
+      "voltage_v": 0,
+      "weather_note": 6295,
+      "wind_ms": 6295
+    },
+    "missing_fraction": {
+      "ac_kw": 1.0,
+      "accel_ms2": 0.0,
+      "ambient_c": 0.045592,
+      "battery_c": 1.0,
+      "capacity_kwh": 0.0,
+      "decel_ms2": 0.0,
+      "discharge_a": 0.0,
+      "distance_km": 0.0,
+      "duration_s": 0.0,
+      "elevation_delta_m": 1.0,
+      "extra_load_note_kg": 1.0,
+      "family": 0.0,
+      "fraction_ge100": 0.0,
+      "gps": 1.0,
+      "heating_kw": 1.0,
+      "humidity_pct": 1.0,
+      "kmh": 0.0,
+      "kmh_squared": 0.0,
+      "kwh_100km": 0.0,
+      "mass_kg": 0.0,
+      "net_kwh": 0.0,
+      "occupants": 1.0,
+      "odometer_delta_km": 0.0,
+      "payload_kg": 1.0,
+      "power_check_kwh": 0.0,
+      "rain_mm_h": 1.0,
+      "regen_kwh": 0.0,
+      "road_type": 1.0,
+      "slope_pct": 1.0,
+      "soc_end_pct": 0.0,
+      "soc_start_pct": 0.006195,
+      "source": 0.0,
+      "speed_sd_kmh": 0.0,
+      "split": 0.0,
+      "start_s": 0.0,
+      "stopped_fraction": 0.0,
+      "traffic_note": 1.0,
+      "trip_id": 0.0,
+      "vehicle_id": 0.0,
+      "voltage_v": 0.0,
+      "weather_note": 1.0,
+      "wind_ms": 1.0
+    },
+    "speed_kmh": [
+      60.0,
+      124.96666667
+    ]
+  }
+}

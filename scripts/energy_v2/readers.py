@@ -83,6 +83,7 @@ def bmw():
     path = CACHE.parent / "bmw.zip"
     acquire(path, BASE)
     audit, rows = Counter(), []
+    missing = dict.fromkeys(BMW_FIELDS, 0)
     with zipfile.ZipFile(path) as z:
         extra = notes(z.read("Overview.xlsx"))
         files = sorted(n for n in z.namelist() if re.fullmatch(r"Trip[AB]\d{2}\.csv", n))
@@ -102,10 +103,16 @@ def bmw():
                     if len(samples) == 601:
                         data = {k: [float(r[i]) if i < len(r) and r[i] else math.nan for r in samples]
                                 for k, i in indices.items()}
+                        for k, values in data.items():
+                            missing[k] += sum(not math.isfinite(v) for v in values[:-1])
                         meta = key("bmw", "i3", name[4:7], "BMW i3", data["t"][0])
                         collect(data, 10, meta | extra.get(name[:-4], {}), audit, rows)
                         samples = samples[-1:]
                 audit["unused_tail_intervals"] += max(0, len(samples) - 1)
+                for k, i in indices.items():
+                    missing[k] += sum(i >= len(r) or not r[i] or not math.isfinite(float(r[i]))
+                                      for r in samples)
+    audit["missing_field_samples"] = missing
     return rows, dict(audit)
 
 
@@ -182,6 +189,7 @@ def vehicle_windows(arrays, vehicle, records, audit, rows):
 
 
 def rwth():
+    import numpy as np
     import pyarrow as pa
     import pyarrow.parquet as pq
     path = CACHE / RW
@@ -207,9 +215,13 @@ def rwth():
         audit["telemetry_files"] = audit.pop("field_test_files")
         if audit["telemetry_files"] != len(trips):
             raise ValueError("Vehicle metadata mismatch")
+        missing = Counter()
         for vehicle, records in sorted(trips.items()):
             field = pq.ParquetFile(pa.BufferReader(z.read(f"field_test/{vehicle}.parquet"))).read()
             arrays = {k: field[col].to_numpy() for k, col in FIELD.items()}
             arrays["time_num"] = field["time_num"].to_numpy()
+            for k, a in arrays.items():
+                missing[k] += int(np.count_nonzero(~np.isfinite(a)))
             vehicle_windows(arrays, vehicle, records, audit, rows)
+        audit["missing_field_samples"] = dict(missing)
     return rows, dict(audit)
