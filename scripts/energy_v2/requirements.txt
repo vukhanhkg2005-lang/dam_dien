@@ -1,0 +1,3 @@
+# Only for rebuilding the offline snapshot. Never imported by the app.
+numpy==2.5.4
+pyarrow==27.0.0
